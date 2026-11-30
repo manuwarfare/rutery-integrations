@@ -19,6 +19,7 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 
 		add_action( 'admin_post_rutery_wc_test_connection', array( __CLASS__, 'test_connection' ) );
 		add_action( 'admin_post_rutery_wc_register_webhook', array( __CLASS__, 'register_webhook' ) );
+		add_action( 'admin_post_rutery_wc_delete_webhook', array( __CLASS__, 'delete_webhook' ) );
 	}
 
 	public function get_settings(): array {
@@ -76,6 +77,12 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		$webhook_url = wp_nonce_url( admin_url( 'admin-post.php?action=rutery_wc_register_webhook' ), 'rutery_wc_register_webhook' );
 		echo '<p><a class="button button-secondary" href="' . esc_url( $webhook_url ) . '">' . esc_html__( 'Register / refresh Rutery webhooks', 'rutery-woocommerce' ) . '</a></p>';
 
+		$subscription_id = absint( get_option( 'woocommerce_rutery_webhook_subscription_id', 0 ) );
+		if ( $subscription_id ) {
+			$delete_url = wp_nonce_url( admin_url( 'admin-post.php?action=rutery_wc_delete_webhook' ), 'rutery_wc_delete_webhook' );
+			echo '<p>' . esc_html( sprintf( __( 'Active Rutery webhook subscription: #%d', 'rutery-woocommerce' ), $subscription_id ) ) . ' <a class="button button-link-delete" href="' . esc_url( $delete_url ) . '">' . esc_html__( 'Disconnect webhook', 'rutery-woocommerce' ) . '</a></p>';
+		}
+
 		if ( isset( $_GET['rutery_connection'] ) ) {
 			$success = 'success' === sanitize_key( wp_unslash( $_GET['rutery_connection'] ) );
 			echo '<div class="notice ' . ( $success ? 'notice-success' : 'notice-error' ) . '"><p>';
@@ -102,6 +109,22 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		);
 		if ( ! is_wp_error( $result ) && ! empty( $result['id'] ) ) {
 			update_option( 'woocommerce_rutery_webhook_subscription_id', absint( $result['id'] ), false );
+		}
+
+		wp_safe_redirect( add_query_arg( array( 'page' => 'wc-settings', 'tab' => 'rutery', 'rutery_webhook' => is_wp_error( $result ) ? 'failed' : 'success' ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	public static function delete_webhook(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( esc_html__( 'You are not allowed to manage WooCommerce settings.', 'rutery-woocommerce' ) );
+		}
+		check_admin_referer( 'rutery_wc_delete_webhook' );
+
+		$subscription_id = absint( get_option( 'woocommerce_rutery_webhook_subscription_id', 0 ) );
+		$result = $subscription_id ? ( new Rutery_WC_API_Client() )->delete_webhook_subscription( $subscription_id ) : new WP_Error( 'rutery_missing_subscription', 'No webhook subscription is registered.' );
+		if ( ! is_wp_error( $result ) ) {
+			delete_option( 'woocommerce_rutery_webhook_subscription_id' );
 		}
 
 		wp_safe_redirect( add_query_arg( array( 'page' => 'wc-settings', 'tab' => 'rutery', 'rutery_webhook' => is_wp_error( $result ) ? 'failed' : 'success' ), admin_url( 'admin.php' ) ) );
