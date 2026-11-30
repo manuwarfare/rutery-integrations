@@ -26,7 +26,7 @@ final class Rutery_WC_Admin_Actions {
 			),
 			admin_url( 'admin.php' )
 		);
-		wp_safe_redirect( wp_nonce_url( $settings_url, 'rutery_wc_settings_notice', 'rutery_notice_nonce' ) );
+		wp_safe_redirect( add_query_arg( 'rutery_notice_nonce', wp_create_nonce( 'rutery_wc_settings_notice' ), $settings_url ) );
 		exit;
 	}
 
@@ -175,7 +175,7 @@ final class Rutery_WC_Admin_Actions {
 			),
 			admin_url( 'admin.php' )
 		);
-		wp_safe_redirect( wp_nonce_url( $settings_url, 'rutery_wc_settings_notice', 'rutery_notice_nonce' ) );
+		wp_safe_redirect( add_query_arg( 'rutery_notice_nonce', wp_create_nonce( 'rutery_wc_settings_notice' ), $settings_url ) );
 		exit;
 	}
 }
