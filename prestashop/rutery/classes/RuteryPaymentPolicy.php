@@ -9,7 +9,7 @@ if (!defined('_PS_VERSION_')) {
 class RuteryPaymentPolicy
 {
     /**
-     * Normalize a comma/semicolon/whitespace-separated list of payment module names.
+     * Normalize a comma/semicolon-separated list of payment module names.
      *
      * @param mixed $value
      *
@@ -21,7 +21,7 @@ class RuteryPaymentPolicy
             return false;
         }
 
-        $parts = preg_split('/[,;\\s]+/', strtolower(trim($value)));
+        $parts = preg_split('/[,;]+/', strtolower(trim($value)));
         if (!is_array($parts)) {
             return false;
         }
