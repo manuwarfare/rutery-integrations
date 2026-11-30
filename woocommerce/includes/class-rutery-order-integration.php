@@ -16,13 +16,15 @@ final class Rutery_WC_Order_Integration {
 
 	public static function create_delivery( int $order_id ): void {
 		$order = wc_get_order( $order_id );
-		if ( ! $order || $order->get_meta( '_rutery_order_id', true ) ) {
+		if ( ! $order || $order->get_meta( '_rutery_order_id', true ) || ! in_array( $order->get_status(), array( 'processing', 'completed' ), true ) ) {
 			return;
 		}
 
 		$external_code = 'WC-' . $order->get_id();
 		$address       = self::destination_address( $order );
-		if ( '' === $address || '' === $order->get_billing_phone() ) {
+		$customer_phone = method_exists( $order, 'get_shipping_phone' ) ? $order->get_shipping_phone() : '';
+		$customer_phone = '' !== $customer_phone ? $customer_phone : $order->get_billing_phone();
+		if ( '' === $address || '' === $customer_phone ) {
 			$order->add_order_note( __( 'Rutery delivery was not created: customer phone or shipping address is missing.', 'rutery-woocommerce' ) );
 			return;
 		}
@@ -30,7 +32,7 @@ final class Rutery_WC_Order_Integration {
 		$payload = array(
 			'codigo_externo'        => $external_code,
 			'cliente_final_nombre'  => trim( $order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name() ) ?: $order->get_formatted_billing_full_name(),
-			'cliente_final_telefono'=> $order->get_billing_phone(),
+			'cliente_final_telefono' => $customer_phone,
 			'direccion_destino'     => $address,
 		);
 
