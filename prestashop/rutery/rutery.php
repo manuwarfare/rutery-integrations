@@ -97,6 +97,24 @@ class Rutery extends CarrierModule
     {
         $output = '';
 
+        if (Tools::isSubmit('submitRuteryRepairCarrier')) {
+            try {
+                $carrierId = $this->ensureRuteryCarrier();
+                $output .= $this->displayConfirmation(
+                    $this->l('Rutery Delivery carrier is ready. Carrier ID: ') . (int) $carrierId
+                );
+            } catch (Throwable $exception) {
+                PrestaShopLogger::addLog(
+                    '[Rutery] Carrier repair failed: ' . $exception->getMessage(),
+                    3
+                );
+                $output .= $this->displayError(
+                    $this->l('Could not create or repair the Rutery carrier: ')
+                    . Tools::safeOutput($exception->getMessage())
+                );
+            }
+        }
+
         if (Tools::isSubmit('submitRuteryRetryOrder')) {
             $this->retryDelivery((int) Tools::getValue('id_order'));
         }
@@ -169,6 +187,21 @@ class Rutery extends CarrierModule
 
         $html = '<div class="panel">';
         $html .= '<h3><i class="icon-truck"></i> ' . $this->l('Rutery delivery integration') . '</h3>';
+        $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
+        $carrierReady = false;
+        if ($carrierId > 0) {
+            $configuredCarrier = new Carrier($carrierId);
+            $carrierReady = Validate::isLoadedObject($configuredCarrier)
+                && (int) $configuredCarrier->deleted === 0
+                && (int) $configuredCarrier->active === 1
+                && (int) $configuredCarrier->is_module === 1
+                && (string) $configuredCarrier->external_module_name === $this->name;
+        }
+        $html .= '<p><strong>' . $this->l('Rutery carrier') . ':</strong> '
+            . ($carrierReady
+                ? $this->l('Active and linked (ID ') . (int) $carrierId . ')'
+                : $this->l('Missing or inactive. Use the repair button below.'))
+            . '</p>';
         $html .= '<form method="post" action="' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8') . '">';
         $html .= '<div class="form-group">';
         $html .= '<label>' . $this->l('API URL') . '</label>';
@@ -201,6 +234,11 @@ class Rutery extends CarrierModule
         }
         $html .= '</form>';
         $html .= '<p class="help-block">' . $this->l('The API key and webhook secret are stored server-side. The webhook secret is separate from the API key.') . '</p>';
+        $html .= '<hr><form method="post" action="' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8') . '">';
+        $html .= '<button class="btn btn-default" type="submit" name="submitRuteryRepairCarrier">'
+            . $this->l('Create / repair Rutery carrier') . '</button>';
+        $html .= '<p class="help-block">' . $this->l('Use this if Rutery Delivery is missing from Shipping > Carriers. It does not change your other carriers.') . '</p>';
+        $html .= '</form>';
         $html .= '</div>';
 
         return $html;
@@ -262,83 +300,132 @@ class Rutery extends CarrierModule
 
     private function installCarrier()
     {
-        $existingId = (int) Configuration::get('RUTERY_CARRIER_ID');
-        if ($existingId > 0) {
-            $existingCarrier = new Carrier($existingId);
-            if (Validate::isLoadedObject($existingCarrier)) {
-                $existingCarrier->shipping_external = 1;
-                $existingCarrier->external_module_name = $this->name;
-                $existingCarrier->is_module = 1;
-                $existingCarrier->need_range = 1;
-                $existingCarrier->shipping_method = Carrier::SHIPPING_METHOD_WEIGHT;
-                $existingCarrier->range_behavior = 0;
-                if (!$existingCarrier->save() || !$this->ensureWeightRange($existingCarrier)) {
-                    return false;
-                }
-                Configuration::updateValue('RUTERY_CARRIER_REFERENCE', (int) $existingCarrier->id_reference);
-                $this->id_carrier = (int) $existingCarrier->id;
-                return true;
+        try {
+            $this->ensureRuteryCarrier();
+            return true;
+        } catch (Throwable $exception) {
+            PrestaShopLogger::addLog(
+                '[Rutery] Carrier installation failed: ' . $exception->getMessage(),
+                3
+            );
+            return false;
+        }
+    }
+
+    /**
+     * Idempotently create or repair the native carrier.
+     *
+     * This can run during installation or from the module configuration page.
+     * Existing carriers are reactivated only after the administrator explicitly
+     * requests a repair from the configuration page, or during module installation.
+     *
+     * @return int
+     */
+    private function ensureRuteryCarrier()
+    {
+        $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
+        $carrier = $carrierId > 0 ? new Carrier($carrierId) : null;
+
+        if (!Validate::isLoadedObject($carrier)) {
+            $orphanedCarrierId = (int) Db::getInstance()->getValue(
+                'SELECT id_carrier FROM ' . bqSQL(_DB_PREFIX_ . 'carrier')
+                . " WHERE external_module_name = '" . pSQL($this->name) . "'"
+                . ' AND is_module = 1'
+                . ' ORDER BY deleted ASC, active DESC, id_carrier DESC'
+            );
+            $carrier = $orphanedCarrierId > 0 ? new Carrier($orphanedCarrierId) : null;
+        }
+
+        if (!Validate::isLoadedObject($carrier)) {
+            $carrier = new Carrier();
+            $carrier->name = array();
+            $carrier->delay = array();
+            foreach (Language::getLanguages(false) as $language) {
+                $idLang = (int) $language['id_lang'];
+                $carrier->name[$idLang] = 'Rutery Delivery';
+                $carrier->delay[$idLang] = 'Live delivery quote calculated by Rutery';
+            }
+
+            $carrier->id_tax_rules_group = 0;
+            $carrier->is_free = 0;
+            $carrier->shipping_handling = 0;
+            $carrier->max_width = 0;
+            $carrier->max_height = 0;
+            $carrier->max_depth = 0;
+            $carrier->max_weight = 0;
+            $carrier->grade = 0;
+            $carrier->url = 'https://rutery.com/rastrear/@';
+
+            if (!$carrier->add()) {
+                throw new RuntimeException(
+                    'Carrier::add() failed. ' . Db::getInstance()->getMsgError()
+                );
             }
         }
 
-        $carrier = new Carrier();
-        $carrier->name = array();
-        $carrier->delay = array();
-        foreach (Language::getLanguages(false) as $language) {
-            $idLang = (int) $language['id_lang'];
-            $carrier->name[$idLang] = 'Rutery Delivery';
-            $carrier->delay[$idLang] = 'Live delivery quote calculated by Rutery';
-        }
-
-        $carrier->id_tax_rules_group = 0;
-        $carrier->is_free = 0;
         $carrier->active = 1;
         $carrier->deleted = 0;
-        $carrier->shipping_handling = 0;
         $carrier->shipping_external = 1;
         $carrier->external_module_name = $this->name;
         $carrier->is_module = 1;
-        // PrestaShop 9.2 only includes carrier modules with need_range=1 in
-        // the checkout carrier candidate list. A broad technical weight range
-        // is installed below; Rutery still returns the actual shipping price.
         $carrier->need_range = 1;
-        $carrier->range_behavior = 0;
         $carrier->shipping_method = Carrier::SHIPPING_METHOD_WEIGHT;
-        $carrier->max_width = 0;
-        $carrier->max_height = 0;
-        $carrier->max_depth = 0;
-        $carrier->max_weight = 0;
-        $carrier->grade = 0;
+        $carrier->range_behavior = 0;
         $carrier->url = 'https://rutery.com/rastrear/@';
 
-        if (!$carrier->add()) {
-            return false;
+        if (!$carrier->save()) {
+            throw new RuntimeException(
+                'Carrier save failed. ' . Db::getInstance()->getMsgError()
+            );
+        }
+
+        $existingZones = array();
+        foreach ((array) $carrier->getZones() as $zone) {
+            $existingZones[(int) $zone['id_zone']] = true;
         }
 
         $zones = Db::getInstance()->executeS(
             'SELECT id_zone FROM ' . bqSQL(_DB_PREFIX_ . 'zone') . ' WHERE active = 1'
         );
-        foreach ((array) $zones as $zone) {
-            $carrier->addZone((int) $zone['id_zone']);
+        if ($zones === false) {
+            throw new RuntimeException(
+                'Could not read active PrestaShop zones. ' . Db::getInstance()->getMsgError()
+            );
         }
 
-        Db::getInstance()->execute(
+        foreach ((array) $zones as $zone) {
+            $zoneId = (int) $zone['id_zone'];
+            if (!isset($existingZones[$zoneId]) && !$carrier->addZone($zoneId)) {
+                throw new RuntimeException(
+                    'Could not associate Rutery carrier with zone ' . $zoneId . '. '
+                    . Db::getInstance()->getMsgError()
+                );
+            }
+        }
+
+        $groupsAdded = Db::getInstance()->execute(
             'INSERT IGNORE INTO ' . bqSQL(_DB_PREFIX_ . 'carrier_group') . ' (id_carrier, id_group)
              SELECT ' . (int) $carrier->id . ', id_group FROM ' . bqSQL(_DB_PREFIX_ . 'group')
         );
+        if (!$groupsAdded) {
+            throw new RuntimeException(
+                'Could not associate Rutery carrier with customer groups. '
+                . Db::getInstance()->getMsgError()
+            );
+        }
 
         if (!$this->ensureWeightRange($carrier)) {
-            $carrier->deleted = 1;
-            $carrier->active = 0;
-            $carrier->save();
-            return false;
+            throw new RuntimeException(
+                'Could not create the technical weight range and delivery-zone rows. '
+                . Db::getInstance()->getMsgError()
+            );
         }
 
         Configuration::updateValue('RUTERY_CARRIER_ID', (int) $carrier->id);
         Configuration::updateValue('RUTERY_CARRIER_REFERENCE', (int) $carrier->id_reference);
         $this->id_carrier = (int) $carrier->id;
 
-        return true;
+        return (int) $carrier->id;
     }
 
     private function disconnectWebhookOnUninstall()
