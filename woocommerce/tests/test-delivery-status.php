@@ -79,6 +79,15 @@ rutery_status_assert(
 	'maps Rutery API status CANCELADA to cancelled'
 );
 rutery_status_assert(
+	'awaiting_rider' === Rutery_WC_Delivery_Status::from_api_status( 'EN_REPOSO' )['key'],
+	'maps a Rutery resting state to waiting for rider assignment'
+);
+rutery_status_assert(
+	'awaiting_rider' === Rutery_WC_Delivery_Status::from_api_status( 'SIN_RIDER_DISPONIBLE' )['key'],
+	'maps no-rider state to waiting for rider assignment'
+);
+
+rutery_status_assert(
 	null === Rutery_WC_Delivery_Status::from_api_status( 'UNKNOWN' ),
 	'does not invent a mapping for an unknown API status'
 );
@@ -98,6 +107,14 @@ rutery_status_assert(
 	! Rutery_WC_Delivery_Status::can_advance( 'cancelled', 'delivered' ),
 	'does not move a cancelled delivery to delivered'
 );
+
+$completed_early = new WC_Order( 'completed' );
+Rutery_WC_Delivery_Status::apply_to_order(
+	$completed_early,
+	Rutery_WC_Delivery_Status::from_event( 'order.assigned' ),
+	'webhook'
+);
+rutery_status_assert( 'completed' === $completed_early->get_status(), 'intermediate Rutery events do not downgrade an already completed WooCommerce order' );
 
 $order = new WC_Order( 'processing' );
 $applied = Rutery_WC_Delivery_Status::apply_to_order(
@@ -127,4 +144,4 @@ Rutery_WC_Delivery_Status::apply_to_order(
 rutery_status_assert( 'cancelled' === $cancelled->get_status(), 'maps cancellation to WooCommerce cancelled' );
 rutery_status_assert( 'yes' === $cancelled->meta_value( '_rutery_cancel_requested' ), 'prevents cancellation echo back to Rutery' );
 
-echo "PASS: 16 Rutery delivery status checks\n";
+echo "PASS: 19 Rutery delivery status checks\n";
