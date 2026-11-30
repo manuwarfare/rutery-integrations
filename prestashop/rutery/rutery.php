@@ -362,6 +362,10 @@ class Rutery extends CarrierModule
                     'Carrier::add() failed. ' . Db::getInstance()->getMsgError()
                 );
             }
+
+            // CarrierCore::add() persists id_reference = id_carrier in SQL,
+            // but does not refresh this in-memory property before save().
+            $carrier->id_reference = (int) $carrier->id;
         }
 
         $carrier->active = 1;
