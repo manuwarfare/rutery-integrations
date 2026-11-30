@@ -7,6 +7,7 @@ defined( 'ABSPATH' ) || exit;
 final class Rutery_WC_Order_Integration {
 	public static function init(): void {
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'create_delivery' ), 20 );
+		add_action( 'rutery_wc_retry_create_delivery', array( __CLASS__, 'create_delivery' ), 10, 1 );
 		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'create_delivery' ), 20 );
 		add_action( 'woocommerce_admin_order_data_after_shipping_address', array( __CLASS__, 'render_admin_tracking' ) );
 		add_action( 'woocommerce_order_details_after_order_table', array( __CLASS__, 'render_customer_tracking' ) );
@@ -44,7 +45,26 @@ final class Rutery_WC_Order_Integration {
 		if ( is_wp_error( $result ) || empty( $result['orden']['id'] ) ) {
 			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'Rutery returned an incomplete order response.', 'rutery-woocommerce' );
 			$order->update_meta_data( '_rutery_last_error', sanitize_text_field( $message ) );
-			$order->add_order_note( __( 'Rutery delivery creation failed. The order can be retried safely using the same external code.', 'rutery-woocommerce' ) );
+			$attempt = absint( $order->get_meta( '_rutery_create_attempts', true ) ) + 1;
+			$order->update_meta_data( '_rutery_create_attempts', $attempt );
+			$order->add_order_note( __( 'Rutery delivery creation failed. The integration will retry transient errors using the same idempotency code.', 'rutery-woocommerce' ) );
+
+			$error_data = is_wp_error( $result ) ? $result->get_error_data() : array();
+			$http_status = is_array( $error_data ) && isset( $error_data['http_status'] ) ? absint( $error_data['http_status'] ) : 0;
+			$error_code = is_wp_error( $result ) ? $result->get_error_code() : '';
+			$retryable = ( 'rutery_transport_error' === $error_code )
+				|| 429 === $http_status
+				|| $http_status >= 500;
+
+			if ( $retryable && $attempt <= 3 ) {
+				$delays = array( 60, 300, 900 );
+				$run_at = time() + $delays[ $attempt - 1 ];
+				if ( function_exists( 'as_schedule_single_action' ) ) {
+					as_schedule_single_action( $run_at, 'rutery_wc_retry_create_delivery', array( $order_id ), 'rutery-woocommerce', true );
+				} else {
+					wp_schedule_single_event( $run_at, 'rutery_wc_retry_create_delivery', array( $order_id ) );
+				}
+			}
 			$order->save();
 			return;
 		}
@@ -53,6 +73,7 @@ final class Rutery_WC_Order_Integration {
 		$order->update_meta_data( '_rutery_external_code', $external_code );
 		$order->update_meta_data( '_rutery_tracking_url', esc_url_raw( (string) ( $result['orden']['tracking_url'] ?? '' ) ) );
 		$order->delete_meta_data( '_rutery_last_error' );
+		$order->delete_meta_data( '_rutery_create_attempts' );
 		$order->add_order_note(
 			sprintf(
 				/* translators: 1: Rutery order ID */
