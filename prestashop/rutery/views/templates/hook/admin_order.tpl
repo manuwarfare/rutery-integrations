@@ -21,4 +21,10 @@
             {$rutery_last_error|escape:'htmlall':'UTF-8'}
         </div>
     {/if}
+    <form method="post" action="{$rutery_refresh_action|escape:'htmlall':'UTF-8'}">
+        <input type="hidden" name="id_order" value="{$rutery_order_id_local|intval}">
+        <button class="btn btn-default" type="submit" name="submitRuteryRefreshOrderStatus">
+            <i class="icon-refresh"></i> {l s='Refresh status from Rutery' mod='rutery'}
+        </button>
+    </form>
 </div>
