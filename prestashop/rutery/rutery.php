@@ -918,9 +918,11 @@ class Rutery extends CarrierModule
             ? $params['request_params']
             : array();
 
-        $fallbackPhone = '';
+        // A previously validated cart contact remains available if a compatible
+        // one-page checkout re-submits the delivery step without that extra field.
+        $fallbackPhone = RuteryOrderRepository::getCartContactPhone((int) $cart->id);
         $deliveryAddress = new Address((int) $cart->id_address_delivery);
-        if (Validate::isLoadedObject($deliveryAddress)) {
+        if ($fallbackPhone === '' && Validate::isLoadedObject($deliveryAddress)) {
             $fallbackPhone = trim((string) $deliveryAddress->phone) !== ''
                 ? (string) $deliveryAddress->phone
                 : (string) $deliveryAddress->phone_mobile;
