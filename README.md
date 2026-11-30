@@ -36,7 +36,7 @@ The package is generated under `dist/`. Live WordPress installation, classic che
 
 A PrestaShop-installable development ZIP is available at [`dist/rutery-prestashop-0.1.4.zip`](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.4.zip) on the PrestaShop development branch. Upload it through **Modules → Module Manager → Upload a module**. See [the PrestaShop integration README](prestashop/README.md) for configuration, behavior and acceptance checks.
 
-Declared compatibility metadata: PrestaShop 8.2.0 through 9.x with PHP 8.1+. Current live acceptance target: PrestaShop 9.1.4. This is not yet certified against live stores. Version 0.1.4 derives the native Carrier field shapes from the live PrestaShop model and adds field-by-field validation diagnostics for the persistent PrestaShop 9.1.4 carrier-creation TypeError. The PrestaShop module also now includes Rutery's 32 × 32 module logo. Version 0.1.4 delays bank-transfer/cheque handoff until PrestaShop marks the order paid, while allowing configured COD gateways to dispatch before payment.
+Declared compatibility metadata: PrestaShop 8.2.0 through 9.x with PHP 8.1+. Current live acceptance target: PrestaShop 9.1.4. This is not yet certified against live stores. Version 0.1.4 delays bank-transfer/cheque handoff until PrestaShop marks the order paid, while allowing explicitly configured COD gateways to dispatch before payment. The module retains PrestaShop 9.1.4 carrier diagnostics and includes Rutery's 32 × 32 logo.
 
 Run its local PHP lint and dependency-free regression checks:
 
