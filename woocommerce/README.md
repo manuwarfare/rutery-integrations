@@ -44,7 +44,7 @@ The webhook secret is obtained in Rutery under **Commerce Portal → Profile →
 
 ## Order lifecycle
 
-A delivery is created when WooCommerce moves an order to Processing or Completed. Pending-payment orders are not sent to Rutery. The external code is deterministic and remains unchanged across retries.
+A delivery is created when WooCommerce moves an order to Processing or Completed. Pending-payment orders are not sent to Rutery. The external code is deterministic, includes a one-way fingerprint of the store URL to avoid collisions when one Rutery merchant connects multiple stores, and remains unchanged across retries.
 
 The API requires the customer's name, phone and destination address. The plugin uses the shipping address, falling back to billing address when no shipping address exists. It currently uses the billing phone.
 
