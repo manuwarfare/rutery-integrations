@@ -76,7 +76,7 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		$webhook_url = wp_nonce_url( admin_url( 'admin-post.php?action=rutery_wc_register_webhook' ), 'rutery_wc_register_webhook' );
 		echo '<p><a class="button button-secondary" href="' . esc_url( $webhook_url ) . '">' . esc_html__( 'Register / refresh Rutery webhooks', 'rutery-woocommerce' ) . '</a></p>';
 
-		if ( isset( $_GET['rutery_connection'] ) {
+		if ( isset( $_GET['rutery_connection'] ) ) {
 			$success = 'success' === sanitize_key( wp_unslash( $_GET['rutery_connection'] ) );
 			echo '<div class="notice ' . ( $success ? 'notice-success' : 'notice-error' ) . '"><p>';
 			echo esc_html( $success ? __( 'Rutery connection successful.', 'rutery-woocommerce' ) : __( 'Rutery connection failed. Check the API URL, API key and server connectivity.', 'rutery-woocommerce' ) );
