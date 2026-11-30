@@ -10,3 +10,4 @@
 - Added deterministic HMAC signature regression tests and local PHP lint runner.
 - Added reproducible WordPress plugin ZIP packaging script.
 - Added an administrator-only, nonce-protected manual retry control for failed Rutery delivery creation.
+- Corrected the HMAC canonical string to use the exact newline bytes required by Rutery.
