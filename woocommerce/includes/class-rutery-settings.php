@@ -79,8 +79,11 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		$subscription_id = absint( get_option( 'woocommerce_rutery_webhook_subscription_id', 0 ) );
 		if ( $subscription_id ) {
 			$delete_url = wp_nonce_url( admin_url( 'admin-post.php?action=rutery_wc_delete_webhook' ), 'rutery_wc_delete_webhook' );
-			/* translators: %d: Rutery webhook subscription ID. */
-			$subscription_label = sprintf( __( 'Active Rutery webhook subscription: #%d', 'rutery-delivery-for-woocommerce' ), $subscription_id );
+			$subscription_label = sprintf(
+				/* translators: %d: Rutery webhook subscription ID. */
+				__( 'Active Rutery webhook subscription: #%d', 'rutery-delivery-for-woocommerce' ),
+				$subscription_id
+			);
 			echo '<p>' . esc_html( $subscription_label ) . ' <a class="button button-link-delete" href="' . esc_url( $delete_url ) . '">' . esc_html__( 'Disconnect webhook', 'rutery-delivery-for-woocommerce' ) . '</a></p>';
 		}
 
