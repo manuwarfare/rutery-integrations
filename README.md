@@ -9,7 +9,7 @@ All platform plugins and connectors live in this repository, each isolated in it
 | Platform | Directory | Status |
 | --- | --- | --- |
 | WooCommerce | `woocommerce/` | Merged development baseline; live store flow verified; release certification continues |
-| PrestaShop | `prestashop/` | Development module ZIP: `dist/rutery-prestashop-0.1.6.zip`; PrestaShop 9.1.4 live validation pending |
+| PrestaShop | `prestashop/` | Development module ZIP: `dist/rutery-prestashop-0.1.7.zip`; PrestaShop 9.1.4 live validation pending |
 | Shopify | `shopify/` | Planned |
 
 ## WooCommerce test package
@@ -34,9 +34,9 @@ The package is generated under `dist/`. Live WordPress installation, classic che
 
 ## PrestaShop development
 
-A PrestaShop-installable development ZIP is available at [`dist/rutery-prestashop-0.1.6.zip`](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.6.zip) on the PrestaShop development branch. Upload it through **Modules → Module Manager → Upload a module**. See [the PrestaShop integration README](prestashop/README.md) for configuration, behavior and acceptance checks.
+A PrestaShop-installable development ZIP is available at [`dist/rutery-prestashop-0.1.7.zip`](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.7.zip) on the PrestaShop development branch. Upload it through **Modules → Module Manager → Upload a module**. See [the PrestaShop integration README](prestashop/README.md) for configuration, behavior and acceptance checks.
 
-Declared compatibility metadata: PrestaShop 8.2.0 through 9.x with PHP 8.1+. Current live acceptance target: PrestaShop 9.1.4. This is not yet certified against live stores. Version 0.1.6 dispatches from PrestaShop's OrderState `paid` flag, independent of gateway; the native COD validation state is the unpaid exception. The module retains PrestaShop 9.1.4 carrier diagnostics, includes the original Rutery brand mark as a valid 32 × 32 PNG, and checks webhook/manual status persistence before reporting success.
+Declared compatibility metadata: PrestaShop 8.2.0 through 9.x with PHP 8.1+. Current live acceptance target: PrestaShop 9.1.4. This is not yet certified against live stores. Version 0.1.7 dispatches from PrestaShop's OrderState `paid` flag, independent of gateway; the native COD validation state is the unpaid exception. The module retains PrestaShop 9.1.4 carrier diagnostics, includes the original Rutery brand mark as a valid 32 × 32 PNG, checks webhook/manual status persistence before reporting success, and requires a customer phone in the delivery or invoice address before checkout can continue with Rutery Delivery.
 
 Run its local PHP lint and dependency-free regression checks:
 
