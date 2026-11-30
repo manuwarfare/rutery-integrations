@@ -23,6 +23,7 @@ class RuteryOrderRepository
             last_sync DATETIME DEFAULT NULL,
             last_error VARCHAR(1000) DEFAULT NULL,
             attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            cancel_requested TINYINT UNSIGNED NOT NULL DEFAULT 0,
             date_add DATETIME NOT NULL,
             date_upd DATETIME NOT NULL,
             PRIMARY KEY (id_order),
@@ -94,6 +95,15 @@ class RuteryOrderRepository
                     attempts = attempts + 1,
                     date_upd = "' . pSQL($now) . '"
               WHERE id_order = ' . (int) $orderId
+        );
+    }
+
+    public static function markCancellationRequested($orderId)
+    {
+        return Db::getInstance()->update(
+            'rutery_order',
+            array('cancel_requested' => 1, 'date_upd' => date('Y-m-d H:i:s')),
+            'id_order = ' . (int) $orderId
         );
     }
 
