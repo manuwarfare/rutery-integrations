@@ -20,7 +20,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.6';
+        $this->version = '0.1.7';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -47,6 +47,7 @@ class Rutery extends CarrierModule
             'actionValidateOrder',
             'actionOrderStatusUpdate',
             'actionOrderStatusPostUpdate',
+            'actionValidateStepComplete',
             'actionCarrierUpdate',
             'displayAdminOrder',
             'displayOrderDetail',
@@ -108,6 +109,11 @@ class Rutery extends CarrierModule
         if (!$this->isRegisteredInHook('actionOrderStatusPostUpdate') && !$this->registerHook('actionOrderStatusPostUpdate')) {
             $output .= $this->displayError(
                 $this->l('Could not register the payment-confirmation hook. Rutery deliveries will remain pending until it is registered.')
+            );
+        }
+        if (!$this->isRegisteredInHook('actionValidateStepComplete') && !$this->registerHook('actionValidateStepComplete')) {
+            $output .= $this->displayError(
+                $this->l('Could not register the checkout delivery validation hook. Rutery checkout cannot enforce the required customer phone number until this hook is registered.')
             );
         }
 
@@ -200,7 +206,7 @@ class Rutery extends CarrierModule
 
         $html = '<div class="panel">';
         $html .= '<h3><i class="icon-truck"></i> ' . $this->l('Rutery delivery integration') . '</h3>';
-        $html .= '<p class="help-block">' . $this->l('Module build: ') . '0.1.6</p>';
+        $html .= '<p class="help-block">' . $this->l('Module build: ') . '0.1.7</p>';
         $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
         $carrierReady = false;
         if ($carrierId > 0) {
@@ -809,6 +815,50 @@ class Rutery extends CarrierModule
         }
     }
 
+    /**
+     * Rutery requires a reachable customer phone before checkout can proceed
+     * with this carrier. PrestaShop scopes this hook to the selected carrier
+     * module through the carrier's external_module_name.
+     */
+    public function hookActionValidateStepComplete($params)
+    {
+        if ((string) (isset($params['step_name']) ? $params['step_name'] : '') !== 'delivery') {
+            return;
+        }
+
+        $cart = $this->context->cart;
+        if (!Validate::isLoadedObject($cart) || (int) $cart->id_address_delivery < 1) {
+            return;
+        }
+
+        $deliveryAddress = new Address((int) $cart->id_address_delivery);
+        $hasPhone = Validate::isLoadedObject($deliveryAddress)
+            && RuteryPhoneNormalizer::hasPhone($deliveryAddress->phone, $deliveryAddress->phone_mobile);
+
+        // Match buildOrderPayload(): a billing-address phone is an acceptable
+        // fallback when the delivery address does not carry a contact number.
+        if (!$hasPhone && (int) $cart->id_address_invoice > 0) {
+            $invoiceAddress = new Address((int) $cart->id_address_invoice);
+            $hasPhone = Validate::isLoadedObject($invoiceAddress)
+                && RuteryPhoneNormalizer::hasPhone($invoiceAddress->phone, $invoiceAddress->phone_mobile);
+        }
+
+        if ($hasPhone) {
+            return;
+        }
+
+        $params['completed'] = false;
+        $message = $this->l('A phone number is required to use Rutery Delivery. Please edit your delivery or invoice address and add a phone number before continuing.');
+
+        if (
+            isset($this->context->controller->errors)
+            && is_array($this->context->controller->errors)
+            && !in_array($message, $this->context->controller->errors, true)
+        ) {
+            $this->context->controller->errors[] = $message;
+        }
+    }
+
     public function hookActionValidateOrder($params)
     {
         if (empty($params['order']) || !($params['order'] instanceof Order)) {
@@ -895,7 +945,7 @@ class Rutery extends CarrierModule
         $orderId = (int) $order->id;
         $existing = RuteryOrderRepository::getByOrderId($orderId);
         if ($existing && (int) $existing['id_rutery_order'] > 0) {
-            return;
+            return true;
         }
 
         $externalCode = $existing
@@ -903,22 +953,20 @@ class Rutery extends CarrierModule
             : $this->buildExternalCode($orderId);
 
         if (!RuteryOrderRepository::createPending($orderId, $externalCode)) {
-            PrestaShopLogger::addLog(
-                '[Rutery] Could not persist the PrestaShop order link before dispatch for order #' . $orderId,
-                3
-            );
-            return;
+            $message = 'Could not persist the PrestaShop order link before Rutery dispatch.';
+            RuteryOrderRepository::saveError($orderId, $message);
+            PrestaShopLogger::addLog('[Rutery] ' . $message . ' Order #' . $orderId, 3);
+            return false;
         }
 
         if (!RuteryOrderRepository::markDispatchPending($orderId)) {
-            PrestaShopLogger::addLog(
-                '[Rutery] Could not mark PrestaShop order #' . $orderId . ' ready for Rutery dispatch.',
-                2
-            );
-            return;
+            $message = 'Could not mark the PrestaShop order ready for Rutery dispatch.';
+            RuteryOrderRepository::saveError($orderId, $message);
+            PrestaShopLogger::addLog('[Rutery] ' . $message . ' Order #' . $orderId, 2);
+            return false;
         }
 
-        $this->createRuteryDelivery($order, $externalCode);
+        return $this->createRuteryDelivery($order, $externalCode);
     }
 
     private function isRuteryOrder(Order $order)
@@ -942,11 +990,17 @@ class Rutery extends CarrierModule
                 throw new RuntimeException('Rutery returned an incomplete order response.');
             }
 
-            RuteryOrderRepository::saveCreated((int) $order->id, $response['orden'], $externalCode);
-            $this->saveTrackingNumber($order, isset($response['orden']['tracking_url']) ? $response['orden']['tracking_url'] : '');
-        } catch (Exception $exception) {
+            if (!RuteryOrderRepository::saveCreated((int) $order->id, $response['orden'], $externalCode)) {
+                throw new RuntimeException('Rutery created the delivery, but PrestaShop could not save its local order link. Retry using the same order; Rutery will receive the same idempotency code.');
+            }
+
+            $trackingUrl = isset($response['orden']['tracking_url']) ? $response['orden']['tracking_url'] : '';
+            $this->saveTrackingNumber($order, $trackingUrl);
+            return true;
+        } catch (Throwable $exception) {
             RuteryOrderRepository::saveError((int) $order->id, $exception->getMessage());
             PrestaShopLogger::addLog('[Rutery] Order #' . (int) $order->id . ' could not be handed off. ' . $exception->getMessage(), 3);
+            return false;
         }
     }
 
@@ -954,22 +1008,22 @@ class Rutery extends CarrierModule
     {
         $order = new Order((int) $orderId);
         $record = $orderId > 0 ? RuteryOrderRepository::getByOrderId($orderId) : false;
+        $result = 'not_eligible';
 
         if (
-            !Validate::isLoadedObject($order)
-            || !$record
-            || (int) $record['id_rutery_order'] > 0
-            || !$this->isRuteryOrder($order)
-            || !$this->canDispatchCurrentOrder($order)
+            Validate::isLoadedObject($order)
+            && $record
+            && (int) $record['id_rutery_order'] < 1
+            && $this->isRuteryOrder($order)
+            && $this->canDispatchCurrentOrder($order)
         ) {
-            $this->context->controller->errors[] = $this->l('This order is not eligible for a Rutery delivery retry. Its current PrestaShop order state must be marked paid, or be the native Cash on Delivery validation state.');
-            return;
+            $result = $this->dispatchPendingRuteryOrder($order) ? 'success' : 'failed';
         }
 
-        $this->dispatchPendingRuteryOrder($order);
         Tools::redirectAdmin($this->context->link->getAdminLink('AdminOrders', true, array(), array(
             'id_order' => (int) $orderId,
             'vieworder' => 1,
+            'rutery_retry' => $result,
         )));
     }
 
@@ -1163,6 +1217,9 @@ class Rutery extends CarrierModule
             'rutery_refresh_action' => $refreshAction,
             'rutery_order_id_local' => $orderId,
             'rutery_can_retry' => ((int) $record['id_rutery_order'] < 1 && (string) $record['last_error'] !== ''),
+            'rutery_retry_result' => in_array((string) Tools::getValue('rutery_retry'), array('success', 'failed', 'not_eligible'), true)
+                ? (string) Tools::getValue('rutery_retry')
+                : '',
         ));
 
         return $this->fetch('module:' . $this->name . '/views/templates/hook/admin_order.tpl');
