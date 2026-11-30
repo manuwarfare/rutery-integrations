@@ -11,7 +11,7 @@ This directory contains the native WooCommerce plugin. It connects a store to th
 - Native shipping-zone method with live quotes from `POST /quote`.
 - Uses Rutery's USD amount for USD stores and VES amount for VES stores. Other store currencies are intentionally not converted or guessed.
 - Creates a Rutery delivery when a WooCommerce order enters Processing or Completed.
-- Uses stable `codigo_externo = WC-{order_id}` so retries resolve to the original Rutery order.
+- Uses a stable store-scoped `codigo_externo` (`WC-{store_fingerprint}-{order_id}`) so retries resolve to the original Rutery order without collisions between stores using the same merchant account.
 - Saves Rutery order ID and tracking URL to WooCommerce order metadata.
 - Registers a dedicated Rutery webhook subscription.
 - Verifies HMAC-SHA256 signatures against the original request body, checks the five-minute timestamp window and deduplicates webhook IDs.
@@ -46,9 +46,9 @@ The webhook secret is obtained in Rutery under **Commerce Portal → Profile →
 
 A delivery is created when WooCommerce moves an order to Processing or Completed. Pending-payment orders are not sent to Rutery. The external code is deterministic, includes a one-way fingerprint of the store URL to avoid collisions when one Rutery merchant connects multiple stores, and remains unchanged across retries.
 
-The API requires the customer's name, phone and destination address. The plugin uses the shipping address, falling back to billing address when no shipping address exists. It currently uses the billing phone.
+The API requires the customer's name, phone and destination address. The plugin uses the shipping address, falling back to billing address when no shipping address exists. It prefers the shipping phone when the WooCommerce version exposes it, falling back to the billing phone.
 
-A Rutery quote is not a price reservation. Rutery calculates the delivery price again at order creation. If the final amount differs from the checkout quote, the Rutery order response remains authoritative; reconciliation of that difference in WooCommerce is still pending.
+A Rutery quote is not a price reservation. Rutery calculates the delivery price again at order creation. If the final amount differs from the checkout quote, the plugin records the final amount and adds an order note for the administrator to review the difference. It does not silently rewrite an amount already charged to the customer.
 
 ## Webhook receiver
 
