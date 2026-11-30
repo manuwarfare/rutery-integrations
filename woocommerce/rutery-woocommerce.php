@@ -7,7 +7,6 @@
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
  * WC requires at least: 8.0
- * WC tested up to: 10.4
  * Text Domain: rutery-woocommerce
  * Domain Path: /languages
  * License: GPL-2.0-or-later
@@ -25,7 +24,7 @@ add_action(
 	static function (): void {
 		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', RUTERY_WC_FILE, true );
-			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', RUTERY_WC_FILE, false );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', RUTERY_WC_FILE, true );
 		}
 	}
 );
@@ -44,7 +43,6 @@ add_action(
 		}
 
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-api-client.php';
-		require_once RUTERY_WC_PATH . 'includes/class-rutery-settings.php';
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-shipping-method.php';
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-webhooks.php';
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-order-integration.php';
@@ -57,9 +55,21 @@ add_action(
 			}
 		);
 
-		Rutery_WC_Settings::init();
 		Rutery_WC_Webhooks::init();
 		Rutery_WC_Order_Integration::init();
+
+		if ( is_admin() ) {
+			add_action(
+				'admin_init',
+				static function (): void {
+					if ( class_exists( 'WC_Settings_Page' ) ) {
+						require_once RUTERY_WC_PATH . 'includes/class-rutery-settings.php';
+						Rutery_WC_Settings::init();
+					}
+				},
+				1
+			);
+		}
 	},
 	20
 );
