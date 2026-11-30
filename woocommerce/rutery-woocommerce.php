@@ -65,15 +65,14 @@ add_action(
 		Rutery_WC_Order_Integration::init();
 
 		if ( is_admin() ) {
-			add_action(
-				'admin_init',
-				static function (): void {
-					if ( class_exists( 'WC_Settings_Page' ) ) {
-						require_once RUTERY_WC_PATH . 'includes/class-rutery-settings.php';
-						Rutery_WC_Settings::init();
-					}
-				},
-				1
+			add_filter(
+				'woocommerce_get_settings_pages',
+				static function ( array $pages ): array {
+					require_once RUTERY_WC_PATH . 'includes/class-rutery-settings.php';
+					Rutery_WC_Settings::register_admin_actions();
+					$pages[] = new Rutery_WC_Settings();
+					return $pages;
+				}
 			);
 		}
 	},
