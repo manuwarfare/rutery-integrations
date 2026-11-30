@@ -851,6 +851,12 @@ class Rutery extends CarrierModule
         }
 
         $initialOrderStatus = isset($params['orderStatus']) ? $params['orderStatus'] : null;
+        if (RuteryPaymentPolicy::isPaidStatus($initialOrderStatus)) {
+            // The order-status post-update hook dispatches after PrestaShop has
+            // persisted the initial paid state.
+            return;
+        }
+
         if (!RuteryPaymentPolicy::shouldDispatchAtValidation(
             (string) $order->module,
             $initialOrderStatus,
@@ -870,6 +876,8 @@ class Rutery extends CarrierModule
             return;
         }
 
+        // The default Cash on Delivery module is allowed to dispatch before
+        // payment because collection happens at the customer's door.
         $this->dispatchPendingRuteryOrder($order);
     }
 
