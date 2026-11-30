@@ -29,9 +29,15 @@ final class ShopifyOrderMapper
         if ($name === '') $name = trim((string) ($billing['name'] ?? ''));
         if ($name === '') $name = 'Shopify customer';
 
-        $phone = (string) ($shipping['phone'] ?? $order['phone'] ?? $customer['phone'] ?? $billing['phone'] ?? '');
         $country = (string) ($shipping['country_code'] ?? $billing['country_code'] ?? '');
-        $phone = PhoneNormalizer::normalize($phone, $country);
+        $phone = '';
+        foreach ([$shipping['phone'] ?? '', $order['phone'] ?? '', $customer['phone'] ?? '', $billing['phone'] ?? ''] as $candidate) {
+            $normalized = PhoneNormalizer::normalize((string) $candidate, $country);
+            if ($normalized !== '') {
+                $phone = $normalized;
+                break;
+            }
+        }
 
         $address = ShippingRateMapper::formatAddress($shipping);
         if ($address === '') $address = ShippingRateMapper::formatAddress($billing);
