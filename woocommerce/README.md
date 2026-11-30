@@ -18,13 +18,14 @@ This directory contains the native WooCommerce plugin. It connects a store to th
 - Applies delivery events to WooCommerce order statuses.
 - Sends a cancellation request when a WooCommerce order is cancelled.
 - Retries transient order-creation failures with bounded delays using WooCommerce Action Scheduler when available.
+- Provides a nonce- and capability-protected manual retry action on eligible failed orders.
 
 ## Not complete yet
 
 - The shipping method uses WooCommerce's native server-side shipping-method API, which the official WooCommerce Blocks documentation lists as supported without extra block-specific code. The plugin declares Cart/Checkout Blocks compatibility on that basis; a real Blocks checkout test is still pending before production release.
 - Real-store integration tests have not been run.
 - The local PHP syntax and webhook-signature checks are included in the repository; they still need to be executed in an environment with PHP CLI. WordPress installation and live package activation checks remain pending.
-- Administrative manual-retry controls, full error diagnostics and operational support documentation are pending.
+- Full operational error diagnostics and a certified compatibility matrix remain pending.
 - Compatibility has not yet been certified against the current supported WordPress/WooCommerce matrix.
 
 Do not interpret the current implementation list as production readiness.
@@ -104,6 +105,7 @@ Rutery returns both USD and VES amounts. This implementation only offers the shi
 - [ ] Verify assigned, at-pickup, on-way, delivered and cancelled events.
 - [ ] Cancel a WooCommerce order before rider pickup and inspect the Rutery response.
 - [ ] Simulate network failure and verify bounded retry behavior.
+- [ ] Verify the administrator-only manual retry button and nonce/capability checks.
 - [ ] Verify tracking visibility to the administrator and customer.
 - [ ] Test checkout using classic checkout and Checkout Blocks before claiming support.
 
