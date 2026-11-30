@@ -23,8 +23,18 @@ final class Rutery_WC_Order_Integration {
 		$store_fingerprint = substr( hash( 'sha256', strtolower( untrailingslashit( home_url() ) ) ), 0, 12 );
 		$external_code = 'WC-' . $store_fingerprint . '-' . $order->get_id();
 		$address       = self::destination_address( $order );
-		$customer_phone = method_exists( $order, 'get_shipping_phone' ) ? $order->get_shipping_phone() : '';
-		$customer_phone = '' !== $customer_phone ? $customer_phone : $order->get_billing_phone();
+		$shipping_phone = method_exists( $order, 'get_shipping_phone' ) ? trim( (string) $order->get_shipping_phone() ) : '';
+		if ( '' !== $shipping_phone ) {
+			$customer_phone = $shipping_phone;
+			$phone_country  = $order->get_shipping_country();
+			if ( '' === $phone_country ) {
+				$phone_country = $order->get_billing_country();
+			}
+		} else {
+			$customer_phone = $order->get_billing_phone();
+			$phone_country  = $order->get_billing_country();
+		}
+		$customer_phone = Rutery_WC_Phone_Normalizer::normalize( (string) $customer_phone, (string) $phone_country );
 		if ( '' === $address || '' === $customer_phone ) {
 			$order->add_order_note( __( 'Rutery delivery was not created: customer phone or shipping address is missing.', 'rutery-woocommerce' ) );
 			return;
@@ -75,6 +85,14 @@ final class Rutery_WC_Order_Integration {
 		}
 
 		$order->update_meta_data( '_rutery_order_id', absint( $result['orden']['id'] ) );
+		$initial_status = Rutery_WC_Delivery_Status::from_api_status( (string) ( $result['orden']['estatus'] ?? 'PENDIENTE' ) );
+		if ( $initial_status ) {
+			Rutery_WC_Delivery_Status::apply_to_order( $order, $initial_status, 'api_create' );
+		} else {
+			$order->update_meta_data( '_rutery_delivery_status', 'created' );
+			$order->update_meta_data( '_rutery_delivery_status_updated_at', current_time( 'mysql' ) );
+			$order->update_meta_data( '_rutery_delivery_status_source', 'api_create' );
+		}
 		self::store_delivery_price_and_check_difference( $order, $result['orden'] );
 		$order->update_meta_data( '_rutery_external_code', $external_code );
 		$order->update_meta_data( '_rutery_tracking_url', esc_url_raw( (string) ( $result['orden']['tracking_url'] ?? '' ) ) );
@@ -118,9 +136,13 @@ final class Rutery_WC_Order_Integration {
 	public static function render_admin_tracking( WC_Order $order ): void {
 		self::render_tracking( $order );
 
+		if ( $order->get_meta( '_rutery_order_id', true ) ) {
+			self::render_admin_delivery_status( $order );
+			return;
+		}
+
 		if (
-			$order->get_meta( '_rutery_order_id', true )
-			|| ! $order->get_meta( '_rutery_last_error', true )
+			! $order->get_meta( '_rutery_last_error', true )
 			|| ! in_array( $order->get_status(), array( 'processing', 'completed' ), true )
 			|| ! self::has_rutery_shipping( $order )
 		) {
@@ -138,6 +160,31 @@ final class Rutery_WC_Order_Integration {
 			'rutery_wc_retry_delivery_' . $order->get_id()
 		);
 		echo '<p><a class="button button-secondary" href="' . esc_url( $retry_url ) . '">' . esc_html__( 'Retry Rutery delivery creation', 'rutery-woocommerce' ) . '</a></p>';
+	}
+
+	private static function render_admin_delivery_status( WC_Order $order ): void {
+		$rutery_id = absint( $order->get_meta( '_rutery_order_id', true ) );
+		$status    = (string) $order->get_meta( '_rutery_delivery_status', true );
+		$label     = Rutery_WC_Delivery_Status::label_for_key( $status );
+		$updated   = (string) $order->get_meta( '_rutery_delivery_status_updated_at', true );
+
+		echo '<p><strong>' . esc_html__( 'Rutery delivery status:', 'rutery-woocommerce' ) . '</strong> ' . esc_html( $label ) . '</p>';
+		echo '<p><strong>' . esc_html__( 'Rutery order:', 'rutery-woocommerce' ) . '</strong> #' . esc_html( (string) $rutery_id ) . '</p>';
+		if ( '' !== $updated ) {
+			echo '<p class="description">' . esc_html( sprintf( __( 'Last Rutery status update: %s', 'rutery-woocommerce' ), $updated ) ) . '</p>';
+		}
+
+		$sync_url = wp_nonce_url(
+			add_query_arg(
+				array(
+					'action'   => 'rutery_wc_sync_delivery_status',
+					'order_id' => $order->get_id(),
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'rutery_wc_sync_delivery_status_' . $order->get_id()
+		);
+		echo '<p><a class="button button-secondary" href="' . esc_url( $sync_url ) . '">' . esc_html__( 'Refresh status from Rutery', 'rutery-woocommerce' ) . '</a></p>';
 	}
 
 	public static function render_customer_tracking( $order ): void {
