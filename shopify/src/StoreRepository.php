@@ -72,7 +72,9 @@ final class StoreRepository
 
     public function findByRuteryToken(string $token): ?array
     {
-        $stmt = $this->db->prepare('SELECT * FROM shopify_stores WHERE rutery_webhook_token_hash = ? AND active = 1 LIMIT 1');
+        // Keep inactive-store token lookups available so late Rutery retries can be
+        // acknowledged without reprocessing customer or delivery data.
+        $stmt = $this->db->prepare('SELECT * FROM shopify_stores WHERE rutery_webhook_token_hash = ? LIMIT 1');
         $stmt->execute([Security::hashToken($token)]);
         return $stmt->fetch() ?: null;
     }

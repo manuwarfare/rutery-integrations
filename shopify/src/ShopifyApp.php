@@ -254,6 +254,9 @@ final class ShopifyApp
         if (!Security::verifyRuteryWebhook($raw, $signature, $timestamp, $deliveryId, $secret)) {
             $this->json(401, ['ok' => false, 'error' => 'invalid_signature']);
         }
+        if ((int) ($store['active'] ?? 0) !== 1) {
+            $this->json(200, ['ok' => true, 'ignored' => true, 'reason' => 'shop_uninstalled']);
+        }
         $payload = json_decode($raw, true);
         if (!is_array($payload) || empty($payload['codigo_externo']) || empty($payload['evento'])) {
             $this->json(400, ['ok' => false, 'error' => 'invalid_payload']);
