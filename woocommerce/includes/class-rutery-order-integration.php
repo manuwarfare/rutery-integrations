@@ -16,11 +16,12 @@ final class Rutery_WC_Order_Integration {
 
 	public static function create_delivery( int $order_id ): void {
 		$order = wc_get_order( $order_id );
-		if ( ! $order || $order->get_meta( '_rutery_order_id', true ) || ! in_array( $order->get_status(), array( 'processing', 'completed' ), true ) ) {
+		if ( ! $order || ! self::has_rutery_shipping( $order ) || $order->get_meta( '_rutery_order_id', true ) || ! in_array( $order->get_status(), array( 'processing', 'completed' ), true ) ) {
 			return;
 		}
 
-		$external_code = 'WC-' . $order->get_id();
+		$store_fingerprint = substr( hash( 'sha256', strtolower( untrailingslashit( home_url() ) ) ), 0, 12 );
+		$external_code = 'WC-' . $store_fingerprint . '-' . $order->get_id();
 		$address       = self::destination_address( $order );
 		$customer_phone = method_exists( $order, 'get_shipping_phone' ) ? $order->get_shipping_phone() : '';
 		$customer_phone = '' !== $customer_phone ? $customer_phone : $order->get_billing_phone();
@@ -72,6 +73,7 @@ final class Rutery_WC_Order_Integration {
 		}
 
 		$order->update_meta_data( '_rutery_order_id', absint( $result['orden']['id'] ) );
+		self::store_delivery_price_and_check_difference( $order, $result['orden'] );
 		$order->update_meta_data( '_rutery_external_code', $external_code );
 		$order->update_meta_data( '_rutery_tracking_url', esc_url_raw( (string) ( $result['orden']['tracking_url'] ?? '' ) ) );
 		$order->delete_meta_data( '_rutery_last_error' );
@@ -127,6 +129,51 @@ final class Rutery_WC_Order_Integration {
 			return;
 		}
 		echo '<p><strong>' . esc_html__( 'Rutery tracking:', 'rutery-woocommerce' ) . '</strong> <a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Track delivery', 'rutery-woocommerce' ) . '</a></p>';
+	}
+
+
+	private static function has_rutery_shipping( WC_Order $order ): bool {
+		foreach ( $order->get_items( 'shipping' ) as $shipping_item ) {
+			if ( 'rutery_delivery' === $shipping_item->get_method_id() ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static function store_delivery_price_and_check_difference( WC_Order $order, array $rutery_order ): void {
+		$currency = $order->get_currency();
+		$actual   = null;
+		if ( 'USD' === $currency && isset( $rutery_order['costo_envio_usd'] ) ) {
+			$actual = (float) $rutery_order['costo_envio_usd'];
+		} elseif ( 'VES' === $currency && isset( $rutery_order['costo_envio_ves'] ) ) {
+			$actual = (float) $rutery_order['costo_envio_ves'];
+		}
+		if ( null === $actual ) {
+			return;
+		}
+
+		$order->update_meta_data( '_rutery_delivery_cost', $actual );
+		$order->update_meta_data( '_rutery_delivery_currency', $currency );
+
+		foreach ( $order->get_items( 'shipping' ) as $shipping_item ) {
+			if ( 'rutery_delivery' !== $shipping_item->get_method_id() ) {
+				continue;
+			}
+			$checkout_amount = (float) $shipping_item->get_total();
+			if ( abs( $checkout_amount - $actual ) > 0.01 ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: 1: checkout shipping amount, 2: Rutery final amount, 3: currency */
+						__( 'Rutery recalculated the delivery price at order creation. Checkout: %1$s; Rutery final: %2$s %3$s. Review the difference before settlement.', 'rutery-woocommerce' ),
+						wc_format_decimal( $checkout_amount, 2 ),
+						wc_format_decimal( $actual, 2 ),
+						$currency
+					)
+				);
+			}
+			break;
+		}
 	}
 
 	private static function destination_address( WC_Order $order ): string {
