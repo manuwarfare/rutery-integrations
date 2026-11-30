@@ -1,0 +1,600 @@
+<?php
+/**
+ * Rutery Delivery carrier module for PrestaShop.
+ */
+if (!defined('_PS_VERSION_')) {
+    exit;
+}
+
+require_once __DIR__ . '/classes/RuteryApiClient.php';
+require_once __DIR__ . '/classes/RuteryPhoneNormalizer.php';
+require_once __DIR__ . '/classes/RuteryOrderRepository.php';
+
+class Rutery extends CarrierModule
+{
+    private static $quoteCache = array();
+
+    public function __construct()
+    {
+        $this->name = 'rutery';
+        $this->tab = 'shipping_logistics';
+        $this->version = '0.1.0';
+        $this->author = 'Rutery';
+        $this->need_instance = 0;
+        $this->bootstrap = true;
+        $this->ps_versions_compliancy = array(
+            'min' => '8.2.0',
+            'max' => '9.99.99',
+        );
+        $this->controllers = array('webhook');
+
+        parent::__construct();
+
+        $this->displayName = $this->l('Rutery Delivery');
+        $this->description = $this->l('Live Rutery delivery quotes, order handoff and delivery tracking.');
+        $this->confirmUninstall = $this->l('The Rutery carrier will be deactivated. Existing order delivery records are preserved.');
+    }
+
+    public function install()
+    {
+        if (!parent::install()) {
+            return false;
+        }
+
+        $hooks = array(
+            'actionValidateOrder',
+            'actionCarrierUpdate',
+            'displayAdminOrder',
+            'displayOrderDetail',
+            'displayOrderConfirmation',
+        );
+
+        foreach ($hooks as $hook) {
+            if (!$this->registerHook($hook)) {
+                return false;
+            }
+        }
+
+        if (!RuteryOrderRepository::installSchema()) {
+            return false;
+        }
+
+        if (!$this->installCarrier()) {
+            return false;
+        }
+
+        if (!Configuration::get('RUTERY_API_URL')) {
+            Configuration::updateValue('RUTERY_API_URL', 'https://rutery.com/api/v1');
+        }
+
+        return true;
+    }
+
+    public function uninstall()
+    {
+        $this->deactivateCarrier();
+
+        $keys = array(
+            'RUTERY_API_URL',
+            'RUTERY_API_KEY',
+            'RUTERY_WEBHOOK_SECRET',
+            'RUTERY_WEBHOOK_SUBSCRIPTION_ID',
+            'RUTERY_CARRIER_ID',
+            'RUTERY_CARRIER_REFERENCE',
+        );
+        foreach ($keys as $key) {
+            Configuration::deleteByName($key);
+        }
+
+        // Order/tracking and webhook audit tables are deliberately preserved.
+        return parent::uninstall();
+    }
+
+    public function getContent()
+    {
+        $output = '';
+
+        if (Tools::isSubmit('submitRuterySettings')) {
+            $output .= $this->saveSettings();
+        }
+
+        if (Tools::isSubmit('submitRuteryTestConnection')) {
+            try {
+                (new RuteryApiClient())->testConnection();
+                $output .= $this->displayConfirmation($this->l('Rutery API connection successful.'));
+            } catch (Exception $exception) {
+                $output .= $this->displayError($this->l('Rutery connection failed: ') . Tools::safeOutput($exception->getMessage()));
+            }
+        }
+
+        if (Tools::isSubmit('submitRuteryRegisterWebhook')) {
+            $output .= $this->registerWebhook();
+        }
+
+        if (Tools::isSubmit('submitRuteryDeleteWebhook')) {
+            $output .= $this->deleteWebhook();
+        }
+
+        return $output . $this->renderSettingsForm();
+    }
+
+    private function saveSettings()
+    {
+        $apiUrl = trim((string) Tools::getValue('RUTERY_API_URL'));
+        $apiKey = trim((string) Tools::getValue('RUTERY_API_KEY'));
+        $webhookSecret = trim((string) Tools::getValue('RUTERY_WEBHOOK_SECRET'));
+
+        $parts = parse_url($apiUrl);
+        if (
+            !$parts
+            || empty($parts['host'])
+            || !isset($parts['scheme'])
+            || strtolower($parts['scheme']) !== 'https'
+        ) {
+            return $this->displayError($this->l('The Rutery API URL must use HTTPS.'));
+        }
+
+        Configuration::updateValue('RUTERY_API_URL', rtrim($apiUrl, '/'));
+        if ($apiKey !== '') {
+            Configuration::updateValue('RUTERY_API_KEY', $apiKey);
+        }
+        if ($webhookSecret !== '') {
+            Configuration::updateValue('RUTERY_WEBHOOK_SECRET', $webhookSecret);
+        }
+
+        return $this->displayConfirmation($this->l('Rutery settings saved.'));
+    }
+
+    private function renderSettingsForm()
+    {
+        $apiKeyConfigured = (string) Configuration::get('RUTERY_API_KEY') !== '';
+        $secretConfigured = (string) Configuration::get('RUTERY_WEBHOOK_SECRET') !== '';
+        $subscriptionId = (int) Configuration::get('RUTERY_WEBHOOK_SUBSCRIPTION_ID');
+        $webhookUrl = $this->context->link->getModuleLink($this->name, 'webhook', array(), true);
+        $action = $this->context->link->getAdminLink('AdminModules', true)
+            . '&configure=' . $this->name
+            . '&tab_module=' . $this->tab
+            . '&module_name=' . $this->name;
+
+        $html = '<div class="panel">';
+        $html .= '<h3><i class="icon-truck"></i> ' . $this->l('Rutery delivery integration') . '</h3>';
+        $html .= '<form method="post" action="' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8') . '">';
+        $html .= '<div class="form-group">';
+        $html .= '<label>' . $this->l('API URL') . '</label>';
+        $html .= '<input class="form-control" type="url" name="RUTERY_API_URL" value="'
+            . htmlspecialchars((string) Configuration::get('RUTERY_API_URL'), ENT_QUOTES, 'UTF-8') . '" required>';
+        $html .= '</div><div class="form-group">';
+        $html .= '<label>' . $this->l('Merchant API key') . '</label>';
+        $html .= '<input class="form-control" type="password" name="RUTERY_API_KEY" value="" autocomplete="new-password" placeholder="'
+            . ($apiKeyConfigured ? $this->l('Configured. Leave blank to keep the current key.') : $this->l('Paste the merchant API key')) . '">';
+        $html .= '</div><div class="form-group">';
+        $html .= '<label>' . $this->l('Merchant webhook secret') . '</label>';
+        $html .= '<input class="form-control" type="password" name="RUTERY_WEBHOOK_SECRET" value="" autocomplete="new-password" placeholder="'
+            . ($secretConfigured ? $this->l('Configured. Leave blank to keep the current secret.') : $this->l('Paste the merchant webhook secret')) . '">';
+        $html .= '</div><button class="btn btn-primary" type="submit" name="submitRuterySettings">'
+            . $this->l('Save settings') . '</button>';
+        $html .= '</form><hr>';
+
+        $html .= '<p><strong>' . $this->l('Webhook endpoint') . ':</strong> <code>'
+            . htmlspecialchars($webhookUrl, ENT_QUOTES, 'UTF-8') . '</code></p>';
+        $html .= '<p><strong>' . $this->l('Webhook subscription') . ':</strong> '
+            . ($subscriptionId > 0 ? '#' . (int) $subscriptionId : $this->l('Not registered')) . '</p>';
+        $html .= '<form method="post" action="' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8') . '" class="form-inline">';
+        $html .= '<button class="btn btn-default" type="submit" name="submitRuteryTestConnection">'
+            . $this->l('Test Rutery connection') . '</button> ';
+        $html .= '<button class="btn btn-default" type="submit" name="submitRuteryRegisterWebhook">'
+            . $this->l('Register / refresh webhooks') . '</button> ';
+        if ($subscriptionId > 0) {
+            $html .= '<button class="btn btn-danger" type="submit" name="submitRuteryDeleteWebhook">'
+                . $this->l('Disconnect webhook') . '</button>';
+        }
+        $html .= '</form>';
+        $html .= '<p class="help-block">' . $this->l('The API key and webhook secret are stored server-side. The webhook secret is separate from the API key.') . '</p>';
+        $html .= '</div>';
+
+        return $html;
+    }
+
+    private function registerWebhook()
+    {
+        if ((string) Configuration::get('RUTERY_WEBHOOK_SECRET') === '') {
+            return $this->displayError($this->l('Save the merchant webhook secret before registering the subscription.'));
+        }
+
+        try {
+            $url = $this->context->link->getModuleLink($this->name, 'webhook', array(), true);
+            $response = (new RuteryApiClient())->createWebhookSubscription($url, array(
+                'order.created',
+                'order.assigned',
+                'order.at_pickup',
+                'order.on_way',
+                'order.delivered',
+                'order.cancelled',
+            ));
+
+            $newId = isset($response['id']) ? (int) $response['id'] : 0;
+            if ($newId < 1) {
+                throw new RuntimeException('Rutery did not return a webhook subscription ID.');
+            }
+
+            $oldId = (int) Configuration::get('RUTERY_WEBHOOK_SUBSCRIPTION_ID');
+            Configuration::updateValue('RUTERY_WEBHOOK_SUBSCRIPTION_ID', $newId);
+            if ($oldId > 0 && $oldId !== $newId) {
+                try {
+                    (new RuteryApiClient())->deleteWebhookSubscription($oldId);
+                } catch (Exception $ignored) {
+                    // Keep the new working subscription; the old one can be removed in Rutery.
+                }
+            }
+
+            return $this->displayConfirmation($this->l('Rutery webhook subscription registered.'));
+        } catch (Exception $exception) {
+            return $this->displayError($this->l('Webhook registration failed: ') . Tools::safeOutput($exception->getMessage()));
+        }
+    }
+
+    private function deleteWebhook()
+    {
+        $subscriptionId = (int) Configuration::get('RUTERY_WEBHOOK_SUBSCRIPTION_ID');
+        if ($subscriptionId < 1) {
+            return $this->displayError($this->l('No Rutery webhook subscription is registered.'));
+        }
+
+        try {
+            (new RuteryApiClient())->deleteWebhookSubscription($subscriptionId);
+            Configuration::deleteByName('RUTERY_WEBHOOK_SUBSCRIPTION_ID');
+            return $this->displayConfirmation($this->l('Rutery webhook subscription disconnected.'));
+        } catch (Exception $exception) {
+            return $this->displayError($this->l('Webhook disconnection failed: ') . Tools::safeOutput($exception->getMessage()));
+        }
+    }
+
+    private function installCarrier()
+    {
+        $existingId = (int) Configuration::get('RUTERY_CARRIER_ID');
+        if ($existingId > 0 && Validate::isLoadedObject(new Carrier($existingId))) {
+            return true;
+        }
+
+        $carrier = new Carrier();
+        $carrier->name = array();
+        $carrier->delay = array();
+        foreach (Language::getLanguages(false) as $language) {
+            $idLang = (int) $language['id_lang'];
+            $carrier->name[$idLang] = 'Rutery Delivery';
+            $carrier->delay[$idLang] = 'Live delivery quote calculated by Rutery';
+        }
+
+        $carrier->id_tax_rules_group = 0;
+        $carrier->is_free = 0;
+        $carrier->active = 1;
+        $carrier->deleted = 0;
+        $carrier->shipping_handling = 0;
+        $carrier->shipping_external = 1;
+        $carrier->external_module_name = $this->name;
+        $carrier->is_module = 1;
+        $carrier->need_range = 0;
+        $carrier->range_behavior = 0;
+        $carrier->shipping_method = 0;
+        $carrier->max_width = 0;
+        $carrier->max_height = 0;
+        $carrier->max_depth = 0;
+        $carrier->max_weight = 0;
+        $carrier->grade = 0;
+        $carrier->url = 'https://rutery.com/rastrear/@';
+
+        if (!$carrier->add()) {
+            return false;
+        }
+
+        $zones = Db::getInstance()->executeS(
+            'SELECT id_zone FROM ' . bqSQL(_DB_PREFIX_ . 'zone') . ' WHERE active = 1'
+        );
+        foreach ((array) $zones as $zone) {
+            $carrier->addZone((int) $zone['id_zone']);
+        }
+
+        Db::getInstance()->execute(
+            'INSERT IGNORE INTO ' . bqSQL(_DB_PREFIX_ . 'carrier_group') . ' (id_carrier, id_group)
+             SELECT ' . (int) $carrier->id . ', id_group FROM ' . bqSQL(_DB_PREFIX_ . 'group')
+        );
+
+        Configuration::updateValue('RUTERY_CARRIER_ID', (int) $carrier->id);
+        Configuration::updateValue('RUTERY_CARRIER_REFERENCE', (int) $carrier->id_reference);
+        $this->id_carrier = (int) $carrier->id;
+
+        return true;
+    }
+
+    private function deactivateCarrier()
+    {
+        $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
+        if ($carrierId < 1) {
+            return;
+        }
+
+        $carrier = new Carrier($carrierId);
+        if (Validate::isLoadedObject($carrier)) {
+            $carrier->active = 0;
+            $carrier->deleted = 1;
+            $carrier->save();
+        }
+    }
+
+    public function hookActionCarrierUpdate($params)
+    {
+        $oldId = isset($params['id_carrier']) ? (int) $params['id_carrier'] : 0;
+        $newCarrier = isset($params['carrier']) ? $params['carrier'] : null;
+        if (
+            $oldId > 0
+            && $oldId === (int) Configuration::get('RUTERY_CARRIER_ID')
+            && is_object($newCarrier)
+            && (int) $newCarrier->id > 0
+        ) {
+            Configuration::updateValue('RUTERY_CARRIER_ID', (int) $newCarrier->id);
+            $this->id_carrier = (int) $newCarrier->id;
+        }
+    }
+
+    public function getOrderShippingCost($params, $shippingCost)
+    {
+        return $this->getOrderShippingCostExternal($params);
+    }
+
+    public function getOrderShippingCostExternal($params)
+    {
+        $carrierId = (int) ($this->id_carrier ?: Configuration::get('RUTERY_CARRIER_ID'));
+        if ($carrierId < 1 || $carrierId !== (int) Configuration::get('RUTERY_CARRIER_ID')) {
+            return false;
+        }
+
+        $cart = $params instanceof Cart ? $params : (isset($params['cart']) && $params['cart'] instanceof Cart ? $params['cart'] : $this->context->cart);
+        if (!Validate::isLoadedObject($cart) || (int) $cart->id_address_delivery < 1) {
+            return false;
+        }
+
+        try {
+            $address = new Address((int) $cart->id_address_delivery);
+            if (!Validate::isLoadedObject($address)) {
+                return false;
+            }
+
+            $country = new Country((int) $address->id_country);
+            $countryName = '';
+            if (Validate::isLoadedObject($country)) {
+                $languageId = (int) $this->context->language->id;
+                $countryName = isset($country->name[$languageId]) ? $country->name[$languageId] : $country->iso_code;
+            }
+
+            $stateName = '';
+            if ((int) $address->id_state > 0) {
+                $state = new State((int) $address->id_state);
+                if (Validate::isLoadedObject($state)) {
+                    $stateName = (string) $state->name;
+                }
+            }
+
+            $parts = array(
+                $address->address1,
+                $address->address2,
+                $address->city,
+                $stateName,
+                $address->postcode,
+                $countryName,
+            );
+            $destination = trim(implode(', ', array_filter(array_map('trim', $parts))));
+            if ($destination === '') {
+                return false;
+            }
+
+            $currency = new Currency((int) $cart->id_currency);
+            $isoCode = strtoupper((string) $currency->iso_code);
+            $cacheKey = hash('sha256', $destination . '|' . $isoCode);
+            if (isset(self::$quoteCache[$cacheKey])) {
+                return self::$quoteCache[$cacheKey];
+            }
+
+            $quote = (new RuteryApiClient())->quote(array('direccion_destino' => $destination));
+            if (!isset($quote['costo_envio_usd'], $quote['costo_envio_ves'])) {
+                return false;
+            }
+
+            if ($isoCode === 'USD') {
+                $amount = (float) $quote['costo_envio_usd'];
+            } elseif ($isoCode === 'VES') {
+                $amount = (float) $quote['costo_envio_ves'];
+            } else {
+                return false;
+            }
+
+            if (!is_finite($amount) || $amount < 0) {
+                return false;
+            }
+
+            self::$quoteCache[$cacheKey] = $amount;
+            return $amount;
+        } catch (Exception $exception) {
+            PrestaShopLogger::addLog('[Rutery] Shipping quote unavailable: ' . $exception->getMessage(), 2);
+            return false;
+        }
+    }
+
+    public function hookActionValidateOrder($params)
+    {
+        if (empty($params['order']) || !($params['order'] instanceof Order)) {
+            return;
+        }
+
+        $order = $params['order'];
+        if ((int) $order->id_carrier !== (int) Configuration::get('RUTERY_CARRIER_ID')) {
+            return;
+        }
+
+        $existing = RuteryOrderRepository::getByOrderId((int) $order->id);
+        if ($existing && (int) $existing['id_rutery_order'] > 0) {
+            return;
+        }
+
+        $externalCode = $existing
+            ? (string) $existing['codigo_externo']
+            : $this->buildExternalCode((int) $order->id);
+
+        if (!RuteryOrderRepository::createPending((int) $order->id, $externalCode)) {
+            PrestaShopLogger::addLog('[Rutery] Could not persist the PrestaShop order link for order #' . (int) $order->id, 3);
+            return;
+        }
+
+        try {
+            $payload = $this->buildOrderPayload($order, $externalCode);
+            $response = (new RuteryApiClient())->createOrder($payload);
+            if (empty($response['orden']) || !is_array($response['orden'])) {
+                throw new RuntimeException('Rutery returned an incomplete order response.');
+            }
+
+            RuteryOrderRepository::saveCreated((int) $order->id, $response['orden'], $externalCode);
+            $this->saveTrackingNumber($order, isset($response['orden']['tracking_url']) ? $response['orden']['tracking_url'] : '');
+        } catch (Exception $exception) {
+            RuteryOrderRepository::saveError((int) $order->id, $exception->getMessage());
+            PrestaShopLogger::addLog('[Rutery] Order #' . (int) $order->id . ' could not be handed off. ' . $exception->getMessage(), 3);
+        }
+    }
+
+    private function buildOrderPayload(Order $order, $externalCode)
+    {
+        $deliveryAddress = new Address((int) $order->id_address_delivery);
+        $billingAddress = new Address((int) $order->id_address_invoice);
+        $address = Validate::isLoadedObject($deliveryAddress) ? $deliveryAddress : $billingAddress;
+        if (!Validate::isLoadedObject($address)) {
+            throw new RuntimeException('The PrestaShop order has no valid delivery address.');
+        }
+
+        $country = new Country((int) $address->id_country);
+        $countryName = '';
+        if (Validate::isLoadedObject($country)) {
+            $languageId = (int) $this->context->language->id;
+            $countryName = isset($country->name[$languageId]) ? $country->name[$languageId] : $country->iso_code;
+        }
+
+        $stateName = '';
+        if ((int) $address->id_state > 0) {
+            $state = new State((int) $address->id_state);
+            if (Validate::isLoadedObject($state)) {
+                $stateName = (string) $state->name;
+            }
+        }
+
+        $shippingPhone = trim((string) $deliveryAddress->phone) !== '' ? (string) $deliveryAddress->phone : (string) $deliveryAddress->phone_mobile;
+        $phoneCountry = new Country((int) $deliveryAddress->id_country);
+        if (trim($shippingPhone) === '') {
+            $shippingPhone = trim((string) $billingAddress->phone) !== '' ? (string) $billingAddress->phone : (string) $billingAddress->phone_mobile;
+            $phoneCountry = new Country((int) $billingAddress->id_country);
+        }
+
+        $phone = RuteryPhoneNormalizer::normalize($shippingPhone, $phoneCountry);
+        if ($phone === '') {
+            throw new RuntimeException('The customer phone number is missing.');
+        }
+
+        $parts = array(
+            $address->address1,
+            $address->address2,
+            $address->city,
+            $stateName,
+            $address->postcode,
+            $countryName,
+        );
+        $destination = trim(implode(', ', array_filter(array_map('trim', $parts))));
+        if ($destination === '') {
+            throw new RuntimeException('The customer delivery address is missing.');
+        }
+
+        return array(
+            'codigo_externo' => (string) $externalCode,
+            'cliente_final_nombre' => trim((string) $address->firstname . ' ' . (string) $address->lastname),
+            'cliente_final_telefono' => $phone,
+            'direccion_destino' => $destination,
+        );
+    }
+
+    private function buildExternalCode($orderId)
+    {
+        $domain = (string) Configuration::get('PS_SHOP_DOMAIN_SSL');
+        if ($domain === '') {
+            $domain = (string) Configuration::get('PS_SHOP_DOMAIN');
+        }
+        $baseUri = (string) Configuration::get('PS_BASE_URI');
+        $fingerprint = substr(hash('sha256', strtolower(rtrim($domain, '/') . '/' . trim($baseUri, '/'))), 0, 12);
+
+        return 'PS-' . $fingerprint . '-' . (int) $orderId;
+    }
+
+    private function saveTrackingNumber(Order $order, $trackingUrl)
+    {
+        $trackingUrl = (string) $trackingUrl;
+        if ($trackingUrl === '') {
+            return;
+        }
+
+        $path = parse_url($trackingUrl, PHP_URL_PATH);
+        $token = is_string($path) ? basename(rtrim($path, '/')) : '';
+        if ($token === '') {
+            return;
+        }
+
+        $orderCarrierId = (int) $order->getIdOrderCarrier();
+        if ($orderCarrierId < 1) {
+            return;
+        }
+
+        $orderCarrier = new OrderCarrier($orderCarrierId);
+        if (Validate::isLoadedObject($orderCarrier)) {
+            $orderCarrier->tracking_number = pSQL($token);
+            $orderCarrier->save();
+        }
+    }
+
+    public function hookDisplayAdminOrder($params)
+    {
+        $orderId = isset($params['id_order']) ? (int) $params['id_order'] : 0;
+        $record = $orderId > 0 ? RuteryOrderRepository::getByOrderId($orderId) : false;
+        if (!$record) {
+            return '';
+        }
+
+        $this->context->smarty->assign(array(
+            'rutery_status_label' => $this->l(RuteryOrderRepository::labelForStatus($record['delivery_status'])),
+            'rutery_tracking_url' => (string) $record['tracking_url'],
+            'rutery_order_id' => (int) $record['id_rutery_order'],
+            'rutery_last_sync' => (string) $record['last_sync'],
+            'rutery_last_error' => (string) $record['last_error'],
+        ));
+
+        return $this->fetch('module:' . $this->name . '/views/templates/hook/admin_order.tpl');
+    }
+
+    public function hookDisplayOrderDetail($params)
+    {
+        return $this->renderCustomerTracking($params);
+    }
+
+    public function hookDisplayOrderConfirmation($params)
+    {
+        return $this->renderCustomerTracking($params);
+    }
+
+    private function renderCustomerTracking($params)
+    {
+        $orderId = isset($params['order']->id) ? (int) $params['order']->id : (isset($params['id_order']) ? (int) $params['id_order'] : 0);
+        $record = $orderId > 0 ? RuteryOrderRepository::getByOrderId($orderId) : false;
+        if (!$record || empty($record['tracking_url'])) {
+            return '';
+        }
+
+        $this->context->smarty->assign(array(
+            'rutery_tracking_url' => (string) $record['tracking_url'],
+            'rutery_status_label' => $this->l(RuteryOrderRepository::labelForStatus($record['delivery_status'])),
+        ));
+
+        return $this->fetch('module:' . $this->name . '/views/templates/hook/customer_tracking.tpl');
+    }
+}
