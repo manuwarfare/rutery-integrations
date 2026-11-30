@@ -1,0 +1,267 @@
+<?php
+/**
+ * Persistence for Rutery order links and webhook delivery deduplication.
+ */
+if (!defined('_PS_VERSION_')) {
+    exit;
+}
+
+class RuteryOrderRepository
+{
+    public static function installSchema()
+    {
+        $orders = _DB_PREFIX_ . 'rutery_order';
+        $webhooks = _DB_PREFIX_ . 'rutery_webhook';
+
+        $sqlOrders = 'CREATE TABLE IF NOT EXISTS ' . bqSQL($orders) . ' (
+            id_order INT UNSIGNED NOT NULL,
+            id_rutery_order INT UNSIGNED DEFAULT NULL,
+            codigo_externo VARCHAR(100) NOT NULL,
+            tracking_url VARCHAR(512) DEFAULT NULL,
+            delivery_status VARCHAR(32) NOT NULL DEFAULT "pending",
+            last_event VARCHAR(64) DEFAULT NULL,
+            last_sync DATETIME DEFAULT NULL,
+            last_error VARCHAR(1000) DEFAULT NULL,
+            attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            date_add DATETIME NOT NULL,
+            date_upd DATETIME NOT NULL,
+            PRIMARY KEY (id_order),
+            UNIQUE KEY uniq_codigo_externo (codigo_externo),
+            KEY idx_rutery_order (id_rutery_order)
+        ) ENGINE=' . _MYSQL_ENGINE_ . ' DEFAULT CHARSET=utf8mb4';
+
+        $sqlWebhooks = 'CREATE TABLE IF NOT EXISTS ' . bqSQL($webhooks) . ' (
+            webhook_id VARCHAR(64) NOT NULL,
+            delivery_state VARCHAR(16) NOT NULL,
+            started_at DATETIME NOT NULL,
+            processed_at DATETIME DEFAULT NULL,
+            PRIMARY KEY (webhook_id)
+        ) ENGINE=' . _MYSQL_ENGINE_ . ' DEFAULT CHARSET=utf8mb4';
+
+        return Db::getInstance()->execute($sqlOrders) && Db::getInstance()->execute($sqlWebhooks);
+    }
+
+    public static function createPending($orderId, $externalCode)
+    {
+        $now = date('Y-m-d H:i:s');
+        $table = bqSQL(_DB_PREFIX_ . 'rutery_order');
+        $sql = 'INSERT INTO ' . $table . '
+            (id_order, codigo_externo, delivery_status, date_add, date_upd)
+            VALUES (' . (int) $orderId . ', "' . pSQL($externalCode) . '", "pending", "' . pSQL($now) . '", "' . pSQL($now) . '")
+            ON DUPLICATE KEY UPDATE date_upd = VALUES(date_upd)';
+
+        return Db::getInstance()->execute($sql);
+    }
+
+    public static function getByOrderId($orderId)
+    {
+        return Db::getInstance()->getRow(
+            'SELECT * FROM ' . bqSQL(_DB_PREFIX_ . 'rutery_order') . ' WHERE id_order = ' . (int) $orderId
+        );
+    }
+
+    public static function saveCreated($orderId, array $ruteryOrder, $externalCode)
+    {
+        $ruteryId = isset($ruteryOrder['id']) ? (int) $ruteryOrder['id'] : 0;
+        if ($ruteryId < 1) {
+            throw new RuntimeException('Rutery returned an incomplete order response.');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        return Db::getInstance()->update(
+            'rutery_order',
+            array(
+                'id_rutery_order' => $ruteryId,
+                'tracking_url' => pSQL(isset($ruteryOrder['tracking_url']) ? (string) $ruteryOrder['tracking_url'] : ''),
+                'delivery_status' => pSQL(self::mapApiStatus(isset($ruteryOrder['estatus']) ? $ruteryOrder['estatus'] : 'PENDIENTE')),
+                'last_error' => null,
+                'last_sync' => $now,
+                'date_upd' => $now,
+            ),
+            'id_order = ' . (int) $orderId . ' AND codigo_externo = "' . pSQL($externalCode) . '"'
+        );
+    }
+
+    public static function saveError($orderId, $message)
+    {
+        $now = date('Y-m-d H:i:s');
+        $safeMessage = pSQL(Tools::substr((string) $message, 0, 1000));
+        $table = bqSQL(_DB_PREFIX_ . 'rutery_order');
+
+        return Db::getInstance()->execute(
+            'UPDATE ' . $table . '
+                SET last_error = "' . $safeMessage . '",
+                    attempts = attempts + 1,
+                    date_upd = "' . pSQL($now) . '"
+              WHERE id_order = ' . (int) $orderId
+        );
+    }
+
+    public static function updateStatus($orderId, $status, $eventName)
+    {
+        $current = self::getByOrderId($orderId);
+        if (!$current) {
+            return false;
+        }
+
+        $currentStatus = (string) $current['delivery_status'];
+        if (!self::canAdvance($currentStatus, (string) $status)) {
+            return true;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        return Db::getInstance()->update(
+            'rutery_order',
+            array(
+                'delivery_status' => pSQL($status),
+                'last_event' => pSQL($eventName),
+                'last_sync' => $now,
+                'last_error' => null,
+                'date_upd' => $now,
+            ),
+            'id_order = ' . (int) $orderId
+        );
+    }
+
+    public static function mapApiStatus($status)
+    {
+        $map = array(
+            'PENDIENTE' => 'created',
+            'EN_REPOSO' => 'awaiting_rider',
+            'SIN_RIDER_DISPONIBLE' => 'awaiting_rider',
+            'ASIGNADA' => 'assigned',
+            'EN_SITIO' => 'at_pickup',
+            'EN_CAMINO' => 'on_way',
+            'ENTREGADA' => 'delivered',
+            'CANCELADA' => 'cancelled',
+        );
+
+        $key = strtoupper(trim((string) $status));
+        return isset($map[$key]) ? $map[$key] : 'unknown';
+    }
+
+    public static function mapEvent($eventName)
+    {
+        $map = array(
+            'order.created' => 'created',
+            'order.assigned' => 'assigned',
+            'order.at_pickup' => 'at_pickup',
+            'order.on_way' => 'on_way',
+            'order.delivered' => 'delivered',
+            'order.cancelled' => 'cancelled',
+        );
+
+        return isset($map[$eventName]) ? $map[$eventName] : null;
+    }
+
+    public static function labelForStatus($status)
+    {
+        $labels = array(
+            'pending' => 'Waiting for Rutery',
+            'created' => 'Created in Rutery',
+            'awaiting_rider' => 'Waiting for rider assignment',
+            'assigned' => 'Rider assigned',
+            'at_pickup' => 'Rider at merchant',
+            'on_way' => 'On the way to customer',
+            'delivered' => 'Delivered',
+            'cancelled' => 'Cancelled',
+            'unknown' => 'Unknown Rutery status',
+        );
+
+        return isset($labels[$status]) ? $labels[$status] : 'Waiting for Rutery';
+    }
+
+    private static function canAdvance($current, $incoming)
+    {
+        $rank = array(
+            'pending' => 0,
+            'created' => 0,
+            'awaiting_rider' => 5,
+            'assigned' => 10,
+            'at_pickup' => 20,
+            'on_way' => 30,
+            'delivered' => 40,
+            'cancelled' => 40,
+        );
+
+        if (!isset($rank[$incoming])) {
+            return false;
+        }
+        if (!isset($rank[$current])) {
+            return true;
+        }
+        if ($current === $incoming) {
+            return true;
+        }
+        if (in_array($current, array('delivered', 'cancelled'), true)) {
+            return false;
+        }
+
+        return $rank[$incoming] > $rank[$current];
+    }
+
+    public static function claimWebhook($webhookId)
+    {
+        $webhookId = (string) $webhookId;
+        $now = date('Y-m-d H:i:s');
+        $table = bqSQL(_DB_PREFIX_ . 'rutery_webhook');
+        $sql = 'INSERT IGNORE INTO ' . $table . '
+            (webhook_id, delivery_state, started_at)
+            VALUES ("' . pSQL($webhookId) . '", "processing", "' . pSQL($now) . '")';
+
+        Db::getInstance()->execute($sql);
+        if ((int) Db::getInstance()->Affected_Rows() === 1) {
+            return 'claimed';
+        }
+
+        $existing = Db::getInstance()->getRow(
+            'SELECT delivery_state, started_at FROM ' . $table . '
+             WHERE webhook_id = "' . pSQL($webhookId) . '"'
+        );
+        if (!$existing) {
+            return 'busy';
+        }
+        if ($existing['delivery_state'] === 'done') {
+            return 'duplicate';
+        }
+
+        $startedAt = strtotime($existing['started_at']);
+        if ($startedAt !== false && (time() - $startedAt) > 600) {
+            $updated = Db::getInstance()->update(
+                'rutery_webhook',
+                array('delivery_state' => 'processing', 'started_at' => $now, 'processed_at' => null),
+                'webhook_id = "' . pSQL($webhookId) . '" AND delivery_state = "processing"'
+            );
+            return $updated ? 'claimed' : 'busy';
+        }
+
+        return 'busy';
+    }
+
+    public static function completeWebhook($webhookId)
+    {
+        $now = date('Y-m-d H:i:s');
+        return Db::getInstance()->update(
+            'rutery_webhook',
+            array('delivery_state' => 'done', 'processed_at' => $now),
+            'webhook_id = "' . pSQL((string) $webhookId) . '"'
+        );
+    }
+
+    public static function releaseWebhook($webhookId)
+    {
+        return Db::getInstance()->delete('rutery_webhook', 'webhook_id = "' . pSQL((string) $webhookId) . '"');
+    }
+
+    public static function findOrderIdFromExternalCode($externalCode, $storeFingerprint)
+    {
+        if (!preg_match('/^PS-([a-f0-9]{12})-(\d+)$/', (string) $externalCode, $matches)) {
+            return 0;
+        }
+        if (!hash_equals((string) $storeFingerprint, $matches[1])) {
+            return 0;
+        }
+
+        return (int) $matches[2];
+    }
+}
