@@ -59,7 +59,7 @@ class RuteryWebhookModuleFrontController extends ModuleFrontController
             );
 
             if ($orderId < 1) {
-                RuteryOrderRepository::completeWebhook($webhookId);
+                $this->completeWebhookOrFail($webhookId);
                 $this->respond(200, array('ok' => true, 'ignored' => true));
             }
 
@@ -72,21 +72,45 @@ class RuteryWebhookModuleFrontController extends ModuleFrontController
             $eventName = (string) $event['evento'];
             $status = RuteryOrderRepository::mapEvent($eventName);
             if ($status === null) {
-                RuteryOrderRepository::completeWebhook($webhookId);
+                $this->completeWebhookOrFail($webhookId);
                 $this->respond(200, array('ok' => true, 'ignored' => true));
             }
 
-            RuteryOrderRepository::updateStatus($orderId, $status, $eventName);
-            if ($eventName === 'order.cancelled') {
-                RuteryOrderRepository::markCancellationRequested($orderId);
+            if (!RuteryOrderRepository::updateStatus($orderId, $status, $eventName)) {
+                throw new RuntimeException('Could not persist the Rutery delivery status.');
             }
-            RuteryOrderRepository::completeWebhook($webhookId);
+            if (
+                $eventName === 'order.cancelled'
+                && !RuteryOrderRepository::markCancellationRequested($orderId)
+            ) {
+                throw new RuntimeException('Could not persist the Rutery cancellation marker.');
+            }
+            $this->completeWebhookOrFail($webhookId);
 
             $this->respond(200, array('ok' => true));
-        } catch (Exception $exception) {
-            RuteryOrderRepository::releaseWebhook($webhookId);
+        } catch (Throwable $exception) {
+            try {
+                if (!RuteryOrderRepository::releaseWebhook($webhookId)) {
+                    PrestaShopLogger::addLog(
+                        '[Rutery] Could not release webhook #' . (string) $webhookId . ' after a processing failure.',
+                        3
+                    );
+                }
+            } catch (Throwable $releaseException) {
+                PrestaShopLogger::addLog(
+                    '[Rutery] Webhook claim release failed: ' . $releaseException->getMessage(),
+                    3
+                );
+            }
             PrestaShopLogger::addLog('[Rutery] Webhook processing failed: ' . $exception->getMessage(), 3);
             $this->respond(503, array('ok' => false, 'error' => 'webhook_processing_failed'));
+        }
+    }
+
+    private function completeWebhookOrFail($webhookId)
+    {
+        if (!RuteryOrderRepository::completeWebhook($webhookId)) {
+            throw new RuntimeException('Could not persist Rutery webhook completion.');
         }
     }
 
