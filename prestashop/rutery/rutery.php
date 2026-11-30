@@ -20,7 +20,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.4';
+        $this->version = '0.1.5';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -70,9 +70,6 @@ class Rutery extends CarrierModule
         if (!Configuration::get('RUTERY_API_URL')) {
             Configuration::updateValue('RUTERY_API_URL', 'https://rutery.com/api/v1');
         }
-        if (Configuration::get('RUTERY_UNPAID_PAYMENT_MODULES') === false) {
-            Configuration::updateValue('RUTERY_UNPAID_PAYMENT_MODULES', 'ps_cashondelivery');
-        }
 
         return true;
     }
@@ -89,7 +86,6 @@ class Rutery extends CarrierModule
             'RUTERY_WEBHOOK_SUBSCRIPTION_ID',
             'RUTERY_CARRIER_ID',
             'RUTERY_CARRIER_REFERENCE',
-            'RUTERY_UNPAID_PAYMENT_MODULES',
         );
         foreach ($keys as $key) {
             Configuration::deleteByName($key);
@@ -102,6 +98,9 @@ class Rutery extends CarrierModule
     public function getContent()
     {
         $output = '';
+
+        // Remove the obsolete payment-module allowlist from earlier development builds.
+        Configuration::deleteByName('RUTERY_UNPAID_PAYMENT_MODULES');
 
         // Existing installations receive this new event hook when an administrator
         // opens module configuration after updating the module files.
@@ -176,14 +175,6 @@ class Rutery extends CarrierModule
             return $this->displayError($this->l('The Rutery API URL must use HTTPS.'));
         }
 
-        $unpaidModulesInput = Tools::getValue('RUTERY_UNPAID_PAYMENT_MODULES', 'ps_cashondelivery');
-        $unpaidModules = RuteryPaymentPolicy::normalizeModuleList($unpaidModulesInput);
-        if ($unpaidModules === false) {
-            return $this->displayError(
-                $this->l('Payment module names must contain only letters, numbers, underscores or hyphens, separated by commas.')
-            );
-        }
-
         Configuration::updateValue('RUTERY_API_URL', rtrim($apiUrl, '/'));
         if ($apiKey !== '') {
             Configuration::updateValue('RUTERY_API_KEY', $apiKey);
@@ -191,7 +182,6 @@ class Rutery extends CarrierModule
         if ($webhookSecret !== '') {
             Configuration::updateValue('RUTERY_WEBHOOK_SECRET', $webhookSecret);
         }
-        Configuration::updateValue('RUTERY_UNPAID_PAYMENT_MODULES', implode(',', $unpaidModules));
 
         return $this->displayConfirmation($this->l('Rutery settings saved.'));
     }
@@ -201,11 +191,6 @@ class Rutery extends CarrierModule
         $apiKeyConfigured = (string) Configuration::get('RUTERY_API_KEY') !== '';
         $secretConfigured = (string) Configuration::get('RUTERY_WEBHOOK_SECRET') !== '';
         $subscriptionId = (int) Configuration::get('RUTERY_WEBHOOK_SUBSCRIPTION_ID');
-        $unpaidModules = Configuration::get('RUTERY_UNPAID_PAYMENT_MODULES');
-        if ($unpaidModules === false) {
-            $unpaidModules = 'ps_cashondelivery';
-            Configuration::updateValue('RUTERY_UNPAID_PAYMENT_MODULES', $unpaidModules);
-        }
         $webhookUrl = $this->context->link->getModuleLink($this->name, 'webhook', array(), true);
         $action = $this->context->link->getAdminLink('AdminModules', true)
             . '&configure=' . $this->name
@@ -214,7 +199,7 @@ class Rutery extends CarrierModule
 
         $html = '<div class="panel">';
         $html .= '<h3><i class="icon-truck"></i> ' . $this->l('Rutery delivery integration') . '</h3>';
-        $html .= '<p class="help-block">' . $this->l('Module build: ') . '0.1.4</p>';
+        $html .= '<p class="help-block">' . $this->l('Module build: ') . '0.1.5</p>';
         $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
         $carrierReady = false;
         if ($carrierId > 0) {
@@ -244,11 +229,8 @@ class Rutery extends CarrierModule
         $html .= '<input class="form-control" type="password" name="RUTERY_WEBHOOK_SECRET" value="" autocomplete="new-password" placeholder="'
             . ($secretConfigured ? $this->l('Configured. Leave blank to keep the current secret.') : $this->l('Paste the merchant webhook secret')) . '">';
         $html .= '</div><div class="form-group">';
-        $html .= '<label>' . $this->l('Payment modules allowed to create Rutery deliveries before payment confirmation') . '</label>';
-        $html .= '<input class="form-control" type="text" name="RUTERY_UNPAID_PAYMENT_MODULES" value="'
-            . htmlspecialchars((string) $unpaidModules, ENT_QUOTES, 'UTF-8') . '">';
-        $html .= '<p class="help-block">' . $this->l('Comma-separated technical module names. Default: ps_cashondelivery. Only listed gateways may dispatch before payment; all other gateways wait until the administrator moves the order to a paid status.') . '</p>';
-        $html .= '</div><button class="btn btn-primary" type="submit" name="submitRuterySettings">'
+        $html .= '<p class="help-block">' . $this->l('Rutery dispatch follows PrestaShop order status: states marked as paid dispatch automatically. The native Cash on Delivery validation state also dispatches before payment. Pending, canceled, payment-error and refunded states do not dispatch.') . '</p>';
+        $html .= '</button><button class="btn btn-primary" type="submit" name="submitRuterySettings">'
             . $this->l('Save settings') . '</button>';
         $html .= '</form><hr>';
 
@@ -852,17 +834,7 @@ class Rutery extends CarrierModule
         }
 
         $initialOrderStatus = isset($params['orderStatus']) ? $params['orderStatus'] : null;
-        if (RuteryPaymentPolicy::isPaidStatus($initialOrderStatus)) {
-            // The order-status post-update hook dispatches after PrestaShop has
-            // persisted the initial paid state.
-            return;
-        }
-
-        if (!RuteryPaymentPolicy::shouldDispatchAtValidation(
-            (string) $order->module,
-            $initialOrderStatus,
-            $this->getUnpaidPaymentModules()
-        )) {
+        if (!RuteryPaymentPolicy::shouldDispatch($initialOrderStatus)) {
             if (!RuteryOrderRepository::markAwaitingPayment((int) $order->id)) {
                 PrestaShopLogger::addLog(
                     '[Rutery] Could not mark PrestaShop order #' . (int) $order->id . ' as awaiting payment.',
@@ -871,14 +843,13 @@ class Rutery extends CarrierModule
             }
             PrestaShopLogger::addLog(
                 '[Rutery] Delivery for PrestaShop order #' . (int) $order->id
-                . ' deferred until payment confirmation (module=' . pSQL((string) $order->module) . ').',
+                . ' deferred because its PrestaShop order state is not eligible for dispatch.',
                 1
             );
             return;
         }
 
-        // The default Cash on Delivery module is allowed to dispatch before
-        // payment because collection happens at the customer's door.
+        // The native COD validation state is the standard unpaid-state exception.
         $this->dispatchPendingRuteryOrder($order);
     }
 
@@ -894,8 +865,7 @@ class Rutery extends CarrierModule
 
         if (
             $orderId < 1
-            || !RuteryPaymentPolicy::isPaidStatus($newStatus)
-            || (int) $newStatus->id === (int) Configuration::get('PS_OS_CANCELED')
+            || !RuteryPaymentPolicy::shouldDispatch($newStatus)
         ) {
             return;
         }
@@ -913,33 +883,10 @@ class Rutery extends CarrierModule
         $this->dispatchPendingRuteryOrder($order);
     }
 
-    private function getUnpaidPaymentModules()
-    {
-        $configured = Configuration::get('RUTERY_UNPAID_PAYMENT_MODULES');
-        if ($configured === false) {
-            return array('ps_cashondelivery');
-        }
-
-        $modules = RuteryPaymentPolicy::normalizeModuleList((string) $configured);
-        if ($modules === false) {
-            PrestaShopLogger::addLog(
-                '[Rutery] Invalid RUTERY_UNPAID_PAYMENT_MODULES setting. No unpaid payment module is allowed to dispatch.',
-                2
-            );
-            return array();
-        }
-
-        return $modules;
-    }
-
     private function canDispatchCurrentOrder(Order $order)
     {
         $currentStatus = new OrderState((int) $order->current_state);
-        return RuteryPaymentPolicy::shouldDispatchAtValidation(
-            (string) $order->module,
-            $currentStatus,
-            $this->getUnpaidPaymentModules()
-        );
+        return RuteryPaymentPolicy::shouldDispatch($currentStatus);
     }
 
     private function dispatchPendingRuteryOrder(Order $order)
