@@ -74,6 +74,10 @@ final class Rutery_WC_Webhooks {
 			'order.cancelled' => 'cancelled',
 		);
 
+		if ( 'order.cancelled' === $event_name ) {
+			$order->update_meta_data( '_rutery_cancel_requested', 'yes' );
+		}
+
 		if ( isset( $statuses[ $event_name ] ) ) {
 			$new_status = $statuses[ $event_name ];
 			if ( $order->get_status() !== $new_status ) {
