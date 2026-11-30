@@ -230,7 +230,7 @@ class Rutery extends CarrierModule
             . ($secretConfigured ? $this->l('Configured. Leave blank to keep the current secret.') : $this->l('Paste the merchant webhook secret')) . '">';
         $html .= '</div><div class="form-group">';
         $html .= '<p class="help-block">' . $this->l('Rutery dispatch follows PrestaShop order status: states marked as paid dispatch automatically. The native Cash on Delivery validation state also dispatches before payment. Pending, canceled, payment-error and refunded states do not dispatch.') . '</p>';
-        $html .= '</button><button class="btn btn-primary" type="submit" name="submitRuterySettings">'
+        $html .= '</div><button class="btn btn-primary" type="submit" name="submitRuterySettings">'
             . $this->l('Save settings') . '</button>';
         $html .= '</form><hr>';
 
