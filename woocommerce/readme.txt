@@ -45,6 +45,12 @@ No. The connector uses the Rutery API and WordPress/WooCommerce facilities.
 
 == Changelog ==
 
+= 0.1.3 =
+* Align the text domain and install folder with the WordPress.org plugin slug.
+* Add nonce verification to settings result notices.
+* Fix translator context comments and use literal strings for delivery status labels.
+* Add the languages directory referenced by the plugin header.
+
 = 0.1.2 =
 * Keep WooCommerce Cash on Delivery orders in Processing after delivery until the store confirms payment collection, while showing Rutery's separate delivered status.
 
