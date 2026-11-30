@@ -10,43 +10,36 @@ final class Rutery_WC_Delivery_Status {
 			'rank'       => 0,
 			'woo_status' => null,
 			'terminal'   => false,
-			'label'      => 'Created in Rutery',
 		),
 		'awaiting_rider' => array(
 			'rank'       => 5,
 			'woo_status' => null,
 			'terminal'   => false,
-			'label'      => 'Waiting for rider assignment',
 		),
 		'assigned' => array(
 			'rank'       => 10,
 			'woo_status' => null,
 			'terminal'   => false,
-			'label'      => 'Rider assigned',
 		),
 		'at_pickup' => array(
 			'rank'       => 20,
 			'woo_status' => null,
 			'terminal'   => false,
-			'label'      => 'Rider at merchant',
 		),
 		'on_way' => array(
 			'rank'       => 30,
 			'woo_status' => null,
 			'terminal'   => false,
-			'label'      => 'On the way to customer',
 		),
 		'delivered' => array(
 			'rank'       => 40,
 			'woo_status' => 'completed',
 			'terminal'   => true,
-			'label'      => 'Delivered',
 		),
 		'cancelled' => array(
 			'rank'       => 40,
 			'woo_status' => 'cancelled',
 			'terminal'   => true,
-			'label'      => 'Cancelled',
 		),
 	);
 
@@ -87,13 +80,29 @@ final class Rutery_WC_Delivery_Status {
 
 		$details          = self::STATUSES[ $key ];
 		$details['key']   = $key;
-		$details['label'] = __( $details['label'], 'rutery-woocommerce' );
+		$details['label'] = self::label_for_key( $key );
 		return $details;
 	}
 
 	public static function label_for_key( string $key ): string {
-		$details = self::for_key( $key );
-		return $details['label'] ?? __( 'Waiting for Rutery update', 'rutery-woocommerce' );
+		switch ( $key ) {
+			case 'created':
+				return __( 'Created in Rutery', 'rutery-delivery-for-woocommerce' );
+			case 'awaiting_rider':
+				return __( 'Waiting for rider assignment', 'rutery-delivery-for-woocommerce' );
+			case 'assigned':
+				return __( 'Rider assigned', 'rutery-delivery-for-woocommerce' );
+			case 'at_pickup':
+				return __( 'Rider at merchant', 'rutery-delivery-for-woocommerce' );
+			case 'on_way':
+				return __( 'On the way to customer', 'rutery-delivery-for-woocommerce' );
+			case 'delivered':
+				return __( 'Delivered', 'rutery-delivery-for-woocommerce' );
+			case 'cancelled':
+				return __( 'Cancelled', 'rutery-delivery-for-woocommerce' );
+			default:
+				return __( 'Waiting for Rutery update', 'rutery-delivery-for-woocommerce' );
+		}
 	}
 
 	/**
@@ -161,20 +170,20 @@ final class Rutery_WC_Delivery_Status {
 				$woo_status,
 				sprintf(
 					/* translators: %s: Rutery delivery status */
-					__( 'Rutery delivery status: %s.', 'rutery-woocommerce' ),
+					__( 'Rutery delivery status: %s.', 'rutery-delivery-for-woocommerce' ),
 					$effective['label']
 				)
 			);
 		} elseif ( $accepted && $current_key !== $effective['key'] ) {
 			if ( 'delivered' === $effective['key'] && $is_cash_on_delivery ) {
 				$order->add_order_note(
-					__( 'Rutery marked the delivery as Delivered. Cash-on-delivery payment remains pending; confirm payment collection before marking this WooCommerce order Completed.', 'rutery-woocommerce' )
+					__( 'Rutery marked the delivery as Delivered. Cash-on-delivery payment remains pending; confirm payment collection before marking this WooCommerce order Completed.', 'rutery-delivery-for-woocommerce' )
 				);
 			} else {
 				$order->add_order_note(
 					sprintf(
 						/* translators: %s: Rutery delivery status */
-						__( 'Rutery delivery status: %s.', 'rutery-woocommerce' ),
+						__( 'Rutery delivery status: %s.', 'rutery-delivery-for-woocommerce' ),
 						$effective['label']
 					)
 				);
