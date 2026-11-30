@@ -77,6 +77,9 @@ class RuteryWebhookModuleFrontController extends ModuleFrontController
             }
 
             RuteryOrderRepository::updateStatus($orderId, $status, $eventName);
+            if ($eventName === 'order.cancelled') {
+                RuteryOrderRepository::markCancellationRequested($orderId);
+            }
             RuteryOrderRepository::completeWebhook($webhookId);
 
             $this->respond(200, array('ok' => true));
