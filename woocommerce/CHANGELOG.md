@@ -4,4 +4,4 @@
 
 - Initial development foundation.
 - Rutery API client, WooCommerce settings, native shipping-zone method, order lifecycle hooks and signed webhook receiver.
-- Not production-ready; Checkout Blocks compatibility and integration test coverage remain pending.
+- Not production-ready; real Checkout Blocks verification and integration test coverage remain pending.
