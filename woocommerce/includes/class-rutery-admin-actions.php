@@ -18,16 +18,15 @@ final class Rutery_WC_Admin_Actions {
 		self::authorize( 'rutery_wc_test_connection' );
 		$result = ( new Rutery_WC_API_Client() )->test_connection();
 
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'page'              => 'wc-settings',
-					'tab'               => 'rutery',
-					'rutery_connection' => is_wp_error( $result ) ? 'failed' : 'success',
-				),
-				admin_url( 'admin.php' )
-			)
+		$settings_url = add_query_arg(
+			array(
+				'page'              => 'wc-settings',
+				'tab'               => 'rutery',
+				'rutery_connection' => is_wp_error( $result ) ? 'failed' : 'success',
+			),
+			admin_url( 'admin.php' )
 		);
+		wp_safe_redirect( add_query_arg( 'rutery_notice_nonce', wp_create_nonce( 'rutery_wc_settings_notice' ), $settings_url ) );
 		exit;
 	}
 
@@ -52,14 +51,14 @@ final class Rutery_WC_Admin_Actions {
 
 	public static function retry_delivery(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_die( esc_html__( 'You are not allowed to manage WooCommerce orders.', 'rutery-woocommerce' ) );
+			wp_die( esc_html__( 'You are not allowed to manage WooCommerce orders.', 'rutery-delivery-for-woocommerce' ) );
 		}
 
 		$order_id = isset( $_GET['order_id'] ) ? absint( wp_unslash( $_GET['order_id'] ) ) : 0;
 		check_admin_referer( 'rutery_wc_retry_delivery_' . $order_id );
 		$order = $order_id ? wc_get_order( $order_id ) : false;
 		if ( ! $order || ! in_array( $order->get_status(), array( 'processing', 'completed' ), true ) || $order->get_meta( '_rutery_order_id', true ) ) {
-			wp_die( esc_html__( 'This order is not eligible for a Rutery delivery retry.', 'rutery-woocommerce' ) );
+			wp_die( esc_html__( 'This order is not eligible for a Rutery delivery retry.', 'rutery-delivery-for-woocommerce' ) );
 		}
 
 		$has_rutery_shipping = false;
@@ -70,11 +69,11 @@ final class Rutery_WC_Admin_Actions {
 			}
 		}
 		if ( ! $has_rutery_shipping ) {
-			wp_die( esc_html__( 'This order did not use Rutery Delivery.', 'rutery-woocommerce' ) );
+			wp_die( esc_html__( 'This order did not use Rutery Delivery.', 'rutery-delivery-for-woocommerce' ) );
 		}
 
 		$order->delete_meta_data( '_rutery_create_attempts' );
-		$order->add_order_note( __( 'A store administrator manually requested a Rutery delivery retry.', 'rutery-woocommerce' ) );
+		$order->add_order_note( __( 'A store administrator manually requested a Rutery delivery retry.', 'rutery-delivery-for-woocommerce' ) );
 		$order->save();
 		Rutery_WC_Order_Integration::create_delivery( $order_id );
 
@@ -84,7 +83,7 @@ final class Rutery_WC_Admin_Actions {
 
 	public static function sync_delivery_status(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_die( esc_html__( 'You are not allowed to manage WooCommerce orders.', 'rutery-woocommerce' ) );
+			wp_die( esc_html__( 'You are not allowed to manage WooCommerce orders.', 'rutery-delivery-for-woocommerce' ) );
 		}
 
 		$order_id = isset( $_GET['order_id'] ) ? absint( wp_unslash( $_GET['order_id'] ) ) : 0;
@@ -93,7 +92,7 @@ final class Rutery_WC_Admin_Actions {
 		$rutery_id = $order ? absint( $order->get_meta( '_rutery_order_id', true ) ) : 0;
 
 		if ( ! $order || ! $rutery_id ) {
-			wp_die( esc_html__( 'This order does not have a Rutery delivery to synchronize.', 'rutery-woocommerce' ) );
+			wp_die( esc_html__( 'This order does not have a Rutery delivery to synchronize.', 'rutery-delivery-for-woocommerce' ) );
 		}
 
 		$result = ( new Rutery_WC_API_Client() )->get_order_status( $rutery_id );
@@ -101,7 +100,7 @@ final class Rutery_WC_Admin_Actions {
 			$order->add_order_note(
 				sprintf(
 					/* translators: %s: API error message */
-					__( 'Rutery status synchronization failed: %s', 'rutery-woocommerce' ),
+					__( 'Rutery status synchronization failed: %s', 'rutery-delivery-for-woocommerce' ),
 					sanitize_text_field( $result->get_error_message() )
 				)
 			);
@@ -112,7 +111,7 @@ final class Rutery_WC_Admin_Actions {
 
 		$api_order = $result['orden'] ?? array();
 		if ( ! is_array( $api_order ) || absint( $api_order['id'] ?? 0 ) !== $rutery_id || empty( $api_order['estatus'] ) ) {
-			$order->add_order_note( __( 'Rutery returned an incomplete or mismatched status response. No order status was changed.', 'rutery-woocommerce' ) );
+			$order->add_order_note( __( 'Rutery returned an incomplete or mismatched status response. No order status was changed.', 'rutery-delivery-for-woocommerce' ) );
 			$order->save();
 			wp_safe_redirect( $order->get_edit_order_url() );
 			exit;
@@ -123,7 +122,7 @@ final class Rutery_WC_Admin_Actions {
 			$order->add_order_note(
 				sprintf(
 					/* translators: %s: Rutery API status */
-					__( 'Rutery returned an unsupported delivery status: %s. No order status was changed.', 'rutery-woocommerce' ),
+					__( 'Rutery returned an unsupported delivery status: %s. No order status was changed.', 'rutery-delivery-for-woocommerce' ),
 					sanitize_text_field( (string) $api_order['estatus'] )
 				)
 			);
@@ -136,7 +135,7 @@ final class Rutery_WC_Admin_Actions {
 		$order->add_order_note(
 			sprintf(
 				/* translators: %s: Rutery delivery status */
-				__( 'Rutery status manually synchronized: %s.', 'rutery-woocommerce' ),
+				__( 'Rutery status manually synchronized: %s.', 'rutery-delivery-for-woocommerce' ),
 				$status_details['label']
 			)
 		);
@@ -162,22 +161,21 @@ final class Rutery_WC_Admin_Actions {
 
 	private static function authorize( string $nonce_action ): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_die( esc_html__( 'You are not allowed to manage WooCommerce settings.', 'rutery-woocommerce' ) );
+			wp_die( esc_html__( 'You are not allowed to manage WooCommerce settings.', 'rutery-delivery-for-woocommerce' ) );
 		}
 		check_admin_referer( $nonce_action );
 	}
 
 	private static function redirect_webhook_result( string $result ): void {
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'page'          => 'wc-settings',
-					'tab'           => 'rutery',
-					'rutery_webhook' => $result,
-				),
-				admin_url( 'admin.php' )
-			)
+		$settings_url = add_query_arg(
+			array(
+				'page'           => 'wc-settings',
+				'tab'            => 'rutery',
+				'rutery_webhook' => $result,
+			),
+			admin_url( 'admin.php' )
 		);
+		wp_safe_redirect( add_query_arg( 'rutery_notice_nonce', wp_create_nonce( 'rutery_wc_settings_notice' ), $settings_url ) );
 		exit;
 	}
 }

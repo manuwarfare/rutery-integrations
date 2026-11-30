@@ -36,7 +36,7 @@ final class Rutery_WC_Order_Integration {
 		}
 		$customer_phone = Rutery_WC_Phone_Normalizer::normalize( (string) $customer_phone, (string) $phone_country );
 		if ( '' === $address || '' === $customer_phone ) {
-			$order->add_order_note( __( 'Rutery delivery was not created: customer phone or shipping address is missing.', 'rutery-woocommerce' ) );
+			$order->add_order_note( __( 'Rutery delivery was not created: customer phone or shipping address is missing.', 'rutery-delivery-for-woocommerce' ) );
 			return;
 		}
 
@@ -56,11 +56,11 @@ final class Rutery_WC_Order_Integration {
 		$result = $client->create_order( $payload );
 
 		if ( is_wp_error( $result ) || empty( $result['orden']['id'] ) ) {
-			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'Rutery returned an incomplete order response.', 'rutery-woocommerce' );
+			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'Rutery returned an incomplete order response.', 'rutery-delivery-for-woocommerce' );
 			$order->update_meta_data( '_rutery_last_error', sanitize_text_field( $message ) );
 			$attempt = absint( $order->get_meta( '_rutery_create_attempts', true ) ) + 1;
 			$order->update_meta_data( '_rutery_create_attempts', $attempt );
-			$order->add_order_note( __( 'Rutery delivery creation failed. The integration will retry transient errors using the same idempotency code.', 'rutery-woocommerce' ) );
+			$order->add_order_note( __( 'Rutery delivery creation failed. The integration will retry transient errors using the same idempotency code.', 'rutery-delivery-for-woocommerce' ) );
 
 			$error_data = is_wp_error( $result ) ? $result->get_error_data() : array();
 			$http_status = is_array( $error_data ) && isset( $error_data['http_status'] ) ? absint( $error_data['http_status'] ) : 0;
@@ -74,7 +74,7 @@ final class Rutery_WC_Order_Integration {
 				$run_at = time() + $delays[ $attempt - 1 ];
 				$scheduled = false;
 				if ( function_exists( 'as_schedule_single_action' ) ) {
-					$scheduled = (bool) as_schedule_single_action( $run_at, 'rutery_wc_retry_create_delivery', array( $order_id ), 'rutery-woocommerce', true );
+					$scheduled = (bool) as_schedule_single_action( $run_at, 'rutery_wc_retry_create_delivery', array( $order_id ), 'rutery-delivery-for-woocommerce', true );
 				}
 				if ( ! $scheduled ) {
 					wp_schedule_single_event( $run_at, 'rutery_wc_retry_create_delivery', array( $order_id ) );
@@ -101,7 +101,7 @@ final class Rutery_WC_Order_Integration {
 		$order->add_order_note(
 			sprintf(
 				/* translators: 1: Rutery order ID */
-				__( 'Rutery delivery created. Rutery order #%1$s.', 'rutery-woocommerce' ),
+				__( 'Rutery delivery created. Rutery order #%1$s.', 'rutery-delivery-for-woocommerce' ),
 				absint( $result['orden']['id'] )
 			)
 		);
@@ -120,16 +120,16 @@ final class Rutery_WC_Order_Integration {
 		}
 
 		$client = new Rutery_WC_API_Client();
-		$result = $client->cancel_order( $rutery_id, __( 'WooCommerce order cancelled by store administrator or customer.', 'rutery-woocommerce' ) );
+		$result = $client->cancel_order( $rutery_id, __( 'WooCommerce order cancelled by store administrator or customer.', 'rutery-delivery-for-woocommerce' ) );
 
 		if ( is_wp_error( $result ) ) {
-			$order->add_order_note( __( 'Rutery cancellation was not confirmed. Check the Rutery delivery before retrying.', 'rutery-woocommerce' ) );
+			$order->add_order_note( __( 'Rutery cancellation was not confirmed. Check the Rutery delivery before retrying.', 'rutery-delivery-for-woocommerce' ) );
 			$order->save();
 			return;
 		}
 
 		$order->update_meta_data( '_rutery_cancel_requested', 'yes' );
-		$order->add_order_note( __( 'Rutery cancellation confirmed.', 'rutery-woocommerce' ) );
+		$order->add_order_note( __( 'Rutery cancellation confirmed.', 'rutery-delivery-for-woocommerce' ) );
 		$order->save();
 	}
 
@@ -159,7 +159,7 @@ final class Rutery_WC_Order_Integration {
 			),
 			'rutery_wc_retry_delivery_' . $order->get_id()
 		);
-		echo '<p><a class="button button-secondary" href="' . esc_url( $retry_url ) . '">' . esc_html__( 'Retry Rutery delivery creation', 'rutery-woocommerce' ) . '</a></p>';
+		echo '<p><a class="button button-secondary" href="' . esc_url( $retry_url ) . '">' . esc_html__( 'Retry Rutery delivery creation', 'rutery-delivery-for-woocommerce' ) . '</a></p>';
 	}
 
 	private static function render_admin_delivery_status( WC_Order $order ): void {
@@ -168,10 +168,15 @@ final class Rutery_WC_Order_Integration {
 		$label     = Rutery_WC_Delivery_Status::label_for_key( $status );
 		$updated   = (string) $order->get_meta( '_rutery_delivery_status_updated_at', true );
 
-		echo '<p><strong>' . esc_html__( 'Rutery delivery status:', 'rutery-woocommerce' ) . '</strong> ' . esc_html( $label ) . '</p>';
-		echo '<p><strong>' . esc_html__( 'Rutery order:', 'rutery-woocommerce' ) . '</strong> #' . esc_html( (string) $rutery_id ) . '</p>';
+		echo '<p><strong>' . esc_html__( 'Rutery delivery status:', 'rutery-delivery-for-woocommerce' ) . '</strong> ' . esc_html( $label ) . '</p>';
+		echo '<p><strong>' . esc_html__( 'Rutery order:', 'rutery-delivery-for-woocommerce' ) . '</strong> #' . esc_html( (string) $rutery_id ) . '</p>';
 		if ( '' !== $updated ) {
-			echo '<p class="description">' . esc_html( sprintf( __( 'Last Rutery status update: %s', 'rutery-woocommerce' ), $updated ) ) . '</p>';
+			$last_update_label = sprintf(
+				/* translators: %s: Date and time of the most recent Rutery delivery status update. */
+				__( 'Last Rutery status update: %s', 'rutery-delivery-for-woocommerce' ),
+				$updated
+			);
+			echo '<p class="description">' . esc_html( $last_update_label ) . '</p>';
 		}
 
 		$sync_url = wp_nonce_url(
@@ -184,7 +189,7 @@ final class Rutery_WC_Order_Integration {
 			),
 			'rutery_wc_sync_delivery_status_' . $order->get_id()
 		);
-		echo '<p><a class="button button-secondary" href="' . esc_url( $sync_url ) . '">' . esc_html__( 'Refresh status from Rutery', 'rutery-woocommerce' ) . '</a></p>';
+		echo '<p><a class="button button-secondary" href="' . esc_url( $sync_url ) . '">' . esc_html__( 'Refresh status from Rutery', 'rutery-delivery-for-woocommerce' ) . '</a></p>';
 	}
 
 	public static function render_customer_tracking( $order ): void {
@@ -198,7 +203,7 @@ final class Rutery_WC_Order_Integration {
 		if ( '' === $url ) {
 			return;
 		}
-		echo '<p><strong>' . esc_html__( 'Rutery tracking:', 'rutery-woocommerce' ) . '</strong> <a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Track delivery', 'rutery-woocommerce' ) . '</a></p>';
+		echo '<p><strong>' . esc_html__( 'Rutery tracking:', 'rutery-delivery-for-woocommerce' ) . '</strong> <a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Track delivery', 'rutery-delivery-for-woocommerce' ) . '</a></p>';
 	}
 
 
@@ -235,7 +240,7 @@ final class Rutery_WC_Order_Integration {
 				$order->add_order_note(
 					sprintf(
 						/* translators: 1: checkout shipping amount, 2: Rutery final amount, 3: currency */
-						__( 'Rutery recalculated the delivery price at order creation. Checkout: %1$s; Rutery final: %2$s %3$s. Review the difference before settlement.', 'rutery-woocommerce' ),
+						__( 'Rutery recalculated the delivery price at order creation. Checkout: %1$s; Rutery final: %2$s %3$s. Review the difference before settlement.', 'rutery-delivery-for-woocommerce' ),
 						wc_format_decimal( $checkout_amount, 2 ),
 						wc_format_decimal( $actual, 2 ),
 						$currency

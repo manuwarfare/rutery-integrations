@@ -35,9 +35,11 @@ Do not interpret the current implementation list as production readiness.
 
 ## Download the installable package
 
-A ready-to-install ZIP is committed at [dist/rutery-woocommerce-0.1.0.zip](https://github.com/manuwarfare/rutery-integrations/blob/feat/woocommerce-foundation/dist/rutery-woocommerce-0.1.0.zip). Download the ZIP from that file page, then install it through WordPress Admin → Plugins → Add New Plugin → Upload Plugin.
+A WordPress.org-compatible development ZIP is committed at [dist/rutery-delivery-for-woocommerce-0.1.3.zip](https://github.com/manuwarfare/rutery-integrations/blob/fix/wordpress-org-plugin-check/dist/rutery-delivery-for-woocommerce-0.1.3.zip). Download the ZIP from that file page, then install it through WordPress Admin → Plugins → Add New Plugin → Upload Plugin.
 
-The archive contains one top-level `rutery-woocommerce/` plugin folder, the plugin entry point, all runtime classes, the WordPress `readme.txt`, and the GPL license. Development tests and repository-only documentation are excluded.
+The archive contains one top-level `rutery-delivery-for-woocommerce/` plugin folder, the plugin entry point, all runtime classes, the WordPress `readme.txt`, the `languages/` directory and the GPL license. Development tests and repository-only documentation are excluded.
+
+This package uses the WordPress.org-compatible plugin folder slug. When replacing the earlier private development ZIP (which installed into `rutery-woocommerce/`), deactivate and delete that earlier plugin folder before installing this build. Do not run both folders at the same time. The integration keeps the same WooCommerce option names and Rutery order metadata, which remain in the database when the old plugin files are deleted.
 
 ## Local validation and package build
 
@@ -48,7 +50,7 @@ bash scripts/test-woocommerce.sh
 bash scripts/package-woocommerce.sh
 ```
 
-The test runner lints every PHP file and runs the dependency-free webhook signature regression checks. The package script creates `dist/rutery-woocommerce-0.1.0.zip`; the ZIP contains a top-level `rutery-woocommerce/` plugin directory and excludes the development tests.
+The test runner lints every PHP file and runs the dependency-free webhook signature regression checks. The package script creates `dist/rutery-delivery-for-woocommerce-0.1.3.zip`; the ZIP contains a top-level `rutery-delivery-for-woocommerce/` plugin directory and excludes the development tests.
 
 These local checks do not replace installation and checkout testing in a real WordPress/WooCommerce site. A successful ZIP build is not a production-readiness certification.
 
