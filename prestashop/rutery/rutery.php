@@ -19,7 +19,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.0';
+        $this->version = '0.1.1';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
