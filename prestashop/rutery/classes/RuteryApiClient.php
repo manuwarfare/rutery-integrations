@@ -81,7 +81,7 @@ class RuteryApiClient
         return $this->request('DELETE', '/webhook-subscriptions/' . $subscriptionId);
     }
 
-    private function request($method, $path, array $body = null)
+    private function request($method, $path, ?array $body = null)
     {
         if ($this->apiKey === '') {
             throw new RuntimeException('Configure the Rutery API key before making API requests.');
