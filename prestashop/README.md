@@ -6,12 +6,13 @@ This module adds Rutery as a native PrestaShop carrier. It uses PrestaShop's car
 
 ## Current compatibility target
 
-The initial compatibility target is PrestaShop **8.2.x** and **9.2.x**, with PHP **8.1+** and the PHP cURL extension. The current stable patch releases on November 29, 2026 are PrestaShop 8.2.9 and 9.2.1. This is a development target only; neither branch has yet been certified by installation tests in this repository.
+The module declares compatibility with PrestaShop **8.2.0 through 9.x**, PHP **8.1+**, and the PHP cURL extension. The active live-acceptance target now includes **PrestaShop 9.1.4** (the version used in the current field test), plus the 8.2.x and 9.2.x branches. Compatibility metadata is not a certification: no real-store installation has yet been accepted as passing in this repository.
 
 ## Implemented foundation
 
 - Native `CarrierModule` integration. The module creates a Rutery carrier and implements both PrestaShop shipping quote methods.
-- Carrier availability is initialized for the active shipping zones and customer groups. A broad technical weight range is registered so PrestaShop 9.2 includes the module carrier in its checkout candidate list; the actual shipping amount still comes from Rutery. The carrier identity is updated through PrestaShop's `actionCarrierUpdate` hook when the Back Office duplicates the carrier while editing it.
+- Carrier availability is initialized for active shipping zones and customer groups. A broad technical weight range supports PrestaShop's range-based carrier discovery; the actual checkout amount still comes from Rutery. The carrier identity is updated through PrestaShop's `actionCarrierUpdate` hook when the Back Office duplicates the carrier while editing it.
+- Version 0.1.1 adds an idempotent carrier repair action in the module configuration page. It can recover a missing, orphaned, inactive or soft-deleted Rutery carrier, and reports/logs the underlying failure instead of silently leaving the carrier hidden.
 - Live quote requests to Rutery `POST /quote`, using the delivery address in the cart.
 - USD and VES store currencies are supported. Other currencies are deliberately not converted or guessed.
 - Order handoff from the `actionValidateOrder` hook, only when the order selected the Rutery carrier.
@@ -35,14 +36,15 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 ## Install the test module
 
-1. Download the [Rutery PrestaShop 0.1.0 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.0.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
+1. Download the [Rutery PrestaShop 0.1.1 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.1.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
 2. In the PrestaShop Back Office, open **Modules → Module Manager → Upload a module**.
-3. Upload `rutery-prestashop-0.1.0.zip` and install **Rutery Delivery**.
+3. Upload `rutery-prestashop-0.1.1.zip` and install **Rutery Delivery**. For an existing 0.1.0 installation, use the module repair button described below after updating its files/package.
 4. Open the module's configuration page.
 5. Set the Rutery API URL, the merchant API key and the merchant webhook secret.
 6. Use **Test Rutery connection**.
 7. Use **Register / refresh webhooks**. The store must be publicly accessible over HTTPS.
-8. Open **Shipping → Carriers** and confirm that **Rutery Delivery** is active and available for the desired zones/countries.
+8. In the module configuration, check the Rutery carrier status. If it says missing or inactive, click **Create / repair Rutery carrier** and confirm the success message and carrier ID.
+9. Open **Shipping → Carriers** and confirm that **Rutery Delivery** is active and available for the desired zones/countries.
 
 The webhook secret is managed in Rutery under **Commerce Portal → Profile → Webhook secret**. It is different from the API key.
 
@@ -99,6 +101,7 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 ## Manual acceptance checklist
 
 - [ ] Install the ZIP on a clean PrestaShop 8.2.x store.
+- [ ] Install and exercise carrier creation/repair on PrestaShop 9.1.4.
 - [ ] Install the ZIP on a clean PrestaShop 9.2.x store.
 - [ ] Configure the API URL, API key and webhook secret.
 - [ ] Test valid and invalid API credentials.
@@ -128,4 +131,4 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - Full multi-shop certification.
 - Verification of tax-inclusive/tax-exclusive shipping configuration in real stores.
 
-The development ZIP contains 16 runtime files. Its central directory, module folder layout and CRC32 values were inspected after upload. It is a development test build, not a production release.
+The development ZIP is a test build, not a production release. The 0.1.1 package will be rebuilt from the versioned module source and validated before it is used for another live test.
