@@ -43,6 +43,8 @@ add_action(
 		}
 
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-api-client.php';
+		require_once RUTERY_WC_PATH . 'includes/class-rutery-phone-normalizer.php';
+		require_once RUTERY_WC_PATH . 'includes/class-rutery-delivery-status.php';
 		if ( is_admin() ) {
 			require_once RUTERY_WC_PATH . 'includes/class-rutery-admin-actions.php';
 			Rutery_WC_Admin_Actions::init();
