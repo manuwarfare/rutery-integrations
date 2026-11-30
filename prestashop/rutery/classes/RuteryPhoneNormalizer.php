@@ -9,6 +9,15 @@ if (!defined('_PS_VERSION_')) {
 class RuteryPhoneNormalizer
 {
     /**
+     * A delivery contact can be stored in either of PrestaShop's address phone fields.
+     * Whitespace-only values are treated as missing.
+     */
+    public static function hasPhone($phone, $phoneMobile)
+    {
+        return trim((string) $phone) !== '' || trim((string) $phoneMobile) !== '';
+    }
+
+    /**
      * Normalize a national phone using the selected PrestaShop Country object.
      * Explicit international numbers are preserved and unknown country codes
      * are never guessed.
