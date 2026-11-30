@@ -90,6 +90,11 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		}
 		check_admin_referer( 'rutery_wc_register_webhook' );
 
+		if ( '' === (string) get_option( 'woocommerce_rutery_webhook_secret', '' ) ) {
+			wp_safe_redirect( add_query_arg( array( 'page' => 'wc-settings', 'tab' => 'rutery', 'rutery_webhook' => 'failed' ), admin_url( 'admin.php' ) ) );
+			exit;
+		}
+
 		$client = new Rutery_WC_API_Client();
 		$result = $client->create_webhook_subscription(
 			rest_url( 'rutery/v1/webhook' ),
