@@ -761,6 +761,9 @@ class Rutery extends CarrierModule
             }
 
             RuteryOrderRepository::updateStatus($orderId, $status, 'manual_status_refresh');
+            if ($status === 'cancelled') {
+                RuteryOrderRepository::markCancellationRequested($orderId);
+            }
             Tools::redirectAdmin($this->context->link->getAdminLink('AdminOrders', true, array(), array(
                 'id_order' => $orderId,
                 'vieworder' => 1,
