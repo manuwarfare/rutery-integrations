@@ -105,7 +105,7 @@ Run:
 bash scripts/test-prestashop.sh
 ```
 
-This lints the module PHP files and runs dependency-free tests for phone normalization, webhook signatures, order/event mapping and state-based payment dispatch. In this 0.1.7 update, PHP 8.4 syntax checks passed for the phone helper/test files and all 13 phone normalization/required-field assertions passed. The remaining test files and complete repository runner have not been re-executed against this exact 0.1.7 branch; live checkout tests are still required.
+This lints the module PHP files and runs dependency-free tests for phone normalization, webhook signatures, order/event mapping and state-based payment dispatch. In this 0.1.7 update, PHP 8.4 syntax checks passed for the phone helper/test files and all 14 phone normalization/required-field assertions passed. The remaining test files and complete repository runner have not been re-executed against this exact 0.1.7 branch; live checkout tests are still required.
 
 ## Manual acceptance checklist
 
