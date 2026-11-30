@@ -15,6 +15,19 @@
             <i class="icon-external-link"></i> {l s='Open Rutery tracking' mod='rutery'}
         </a></p>
     {/if}
+    {if $rutery_retry_result === 'success'}
+        <div class="alert alert-success">
+            {l s='Rutery delivery was created successfully.' mod='rutery'}
+        </div>
+    {elseif $rutery_retry_result === 'failed'}
+        <div class="alert alert-danger">
+            {l s='The retry was executed, but Rutery delivery was not created. Review the recorded error below, correct the order data and retry.' mod='rutery'}
+        </div>
+    {elseif $rutery_retry_result === 'not_eligible'}
+        <div class="alert alert-warning">
+            {l s='The retry was not eligible. The order must use Rutery Delivery and its current PrestaShop state must be paid, or use the native Cash on Delivery validation state.' mod='rutery'}
+        </div>
+    {/if}
     {if $rutery_last_error}
         <div class="alert alert-warning">
             <strong>{l s='Rutery handoff needs attention:' mod='rutery'}</strong>
