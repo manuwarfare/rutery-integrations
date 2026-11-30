@@ -148,7 +148,14 @@ final class Rutery_WC_Delivery_Status {
 			}
 		}
 
-		$woo_status = $effective['woo_status'];
+		// WooCommerce's built-in Cash on Delivery gateway must remain
+		// Processing until the merchant confirms collection. Delivery completion
+		// is stored separately in Rutery metadata and must not imply payment.
+		$is_cash_on_delivery = 'cod' === $order->get_payment_method();
+		$woo_status = ( 'delivered' === $effective['key'] && $is_cash_on_delivery )
+			? null
+			: $effective['woo_status'];
+
 		if ( $woo_status && $order->get_status() !== $woo_status ) {
 			$order->update_status(
 				$woo_status,
@@ -159,13 +166,19 @@ final class Rutery_WC_Delivery_Status {
 				)
 			);
 		} elseif ( $accepted && $current_key !== $effective['key'] ) {
-			$order->add_order_note(
-				sprintf(
-					/* translators: %s: Rutery delivery status */
-					__( 'Rutery delivery status: %s.', 'rutery-woocommerce' ),
-					$effective['label']
-				)
-			);
+			if ( 'delivered' === $effective['key'] && $is_cash_on_delivery ) {
+				$order->add_order_note(
+					__( 'Rutery marked the delivery as Delivered. Cash-on-delivery payment remains pending; confirm payment collection before marking this WooCommerce order Completed.', 'rutery-woocommerce' )
+				);
+			} else {
+				$order->add_order_note(
+					sprintf(
+						/* translators: %s: Rutery delivery status */
+						__( 'Rutery delivery status: %s.', 'rutery-woocommerce' ),
+						$effective['label']
+					)
+				);
+			}
 		}
 
 		$order->update_meta_data( '_rutery_delivery_status_checked_at', current_time( 'mysql' ) );
