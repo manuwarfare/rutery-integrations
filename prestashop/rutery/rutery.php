@@ -89,6 +89,7 @@ class Rutery extends CarrierModule
             'RUTERY_WEBHOOK_SUBSCRIPTION_ID',
             'RUTERY_CARRIER_ID',
             'RUTERY_CARRIER_REFERENCE',
+            'RUTERY_UNPAID_PAYMENT_MODULES',
         );
         foreach ($keys as $key) {
             Configuration::deleteByName($key);
