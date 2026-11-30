@@ -141,9 +141,10 @@ final class Rutery_WC_Delivery_Status {
 			$order->update_meta_data( '_rutery_delivery_status_source', sanitize_key( $source ) );
 
 			if ( 'cancelled' === $effective['key'] ) {
-				// Prevent the WooCommerce cancellation hook from sending the same
-				// cancellation back to Rutery.
+				// Persist the guard before changing WooCommerce's status, because
+				// that transition invokes the outbound cancellation hook.
 				$order->update_meta_data( '_rutery_cancel_requested', 'yes' );
+				$order->save();
 			}
 		}
 
