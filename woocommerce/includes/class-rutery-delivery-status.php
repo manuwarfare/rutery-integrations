@@ -12,21 +12,27 @@ final class Rutery_WC_Delivery_Status {
 			'terminal'   => false,
 			'label'      => 'Created in Rutery',
 		),
+		'awaiting_rider' => array(
+			'rank'       => 5,
+			'woo_status' => null,
+			'terminal'   => false,
+			'label'      => 'Waiting for rider assignment',
+		),
 		'assigned' => array(
 			'rank'       => 10,
-			'woo_status' => 'processing',
+			'woo_status' => null,
 			'terminal'   => false,
 			'label'      => 'Rider assigned',
 		),
 		'at_pickup' => array(
 			'rank'       => 20,
-			'woo_status' => 'processing',
+			'woo_status' => null,
 			'terminal'   => false,
 			'label'      => 'Rider at merchant',
 		),
 		'on_way' => array(
 			'rank'       => 30,
-			'woo_status' => 'processing',
+			'woo_status' => null,
 			'terminal'   => false,
 			'label'      => 'On the way to customer',
 		),
@@ -54,8 +60,10 @@ final class Rutery_WC_Delivery_Status {
 	);
 
 	private const API_TO_STATUS = array(
-		'PENDIENTE' => 'created',
-		'ASIGNADA'  => 'assigned',
+		'PENDIENTE'           => 'created',
+		'EN_REPOSO'           => 'awaiting_rider',
+		'SIN_RIDER_DISPONIBLE' => 'awaiting_rider',
+		'ASIGNADA'            => 'assigned',
 		'EN_SITIO'  => 'at_pickup',
 		'EN_CAMINO' => 'on_way',
 		'ENTREGADA' => 'delivered',
