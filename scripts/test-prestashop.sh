@@ -16,5 +16,6 @@ done
 php "$ROOT_DIR/prestashop/tests/test-phone-normalizer.php"
 php "$ROOT_DIR/prestashop/tests/test-webhook-security.php"
 php "$ROOT_DIR/prestashop/tests/test-order-mapping.php"
+php "$ROOT_DIR/prestashop/tests/test-payment-policy.php"
 
 echo "PrestaShop local checks completed."
