@@ -70,7 +70,10 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		if ( isset( $_GET['rutery_webhook'] ) ) {
 			$registered = 'success' === sanitize_key( wp_unslash( $_GET['rutery_webhook'] ) );
 			echo '<div class="notice ' . ( $registered ? 'notice-success' : 'notice-error' ) . '"><p>';
-			echo esc_html( $registered ? __( 'Rutery webhook subscription registered.', 'rutery-woocommerce' ) : __( 'Webhook registration failed. Check the API key and public HTTPS access.', 'rutery-woocommerce' ) );
+			$message = 'deleted' === sanitize_key( wp_unslash( $_GET['rutery_webhook'] ) )
+				? __( 'Rutery webhook subscription disconnected.', 'rutery-woocommerce' )
+				: ( $registered ? __( 'Rutery webhook subscription registered.', 'rutery-woocommerce' ) : __( 'Webhook operation failed. Check the API key and public HTTPS access.', 'rutery-woocommerce' ) );
+			echo esc_html( $message );
 			echo '</p></div>';
 		}
 
@@ -127,7 +130,7 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 			delete_option( 'woocommerce_rutery_webhook_subscription_id' );
 		}
 
-		wp_safe_redirect( add_query_arg( array( 'page' => 'wc-settings', 'tab' => 'rutery', 'rutery_webhook' => is_wp_error( $result ) ? 'failed' : 'success' ), admin_url( 'admin.php' ) ) );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'wc-settings', 'tab' => 'rutery', 'rutery_webhook' => is_wp_error( $result ) ? 'failed' : 'deleted' ), admin_url( 'admin.php' ) ) );
 		exit;
 	}
 
