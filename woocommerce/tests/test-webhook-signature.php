@@ -51,4 +51,10 @@ rutery_test_assert(
 	'rejects an empty webhook secret'
 );
 
-echo "PASS: 6 Rutery webhook signature checks\n";
+foreach ( array( 'order.created', 'order.assigned', 'order.at_pickup', 'order.on_way', 'order.delivered', 'order.cancelled' ) as $event_name ) {
+	rutery_test_assert( Rutery_WC_Webhooks::is_supported_event( $event_name ), "accepts Rutery event {$event_name}" );
+}
+rutery_test_assert( ! Rutery_WC_Webhooks::is_supported_event( 'order.delivered_extra' ), 'rejects unknown event names' );
+rutery_test_assert( ! Rutery_WC_Webhooks::is_supported_event( 'orderdelivered' ), 'does not normalize away event punctuation' );
+
+echo "PASS: 14 Rutery webhook signature and event checks\n";
