@@ -36,6 +36,7 @@ $awaitingCheque = rutery_state(1, 0);
 $codValidation = rutery_state(13, 0);
 $paymentAccepted = rutery_state(2, 1);
 $remotePaymentAccepted = rutery_state(11, 1);
+$customProviderPaidState = rutery_state(99, 1);
 $authorizedNotCaptured = rutery_state(20, 0);
 $authorizationVoided = rutery_state(21, 0);
 $partialPayment = rutery_state(22, 0);
@@ -51,6 +52,7 @@ rutery_payment_assert(!RuteryPaymentPolicy::shouldDispatch($awaitingCheque), 'wa
 rutery_payment_assert(RuteryPaymentPolicy::shouldDispatch($codValidation), 'dispatches for native COD validation state');
 rutery_payment_assert(RuteryPaymentPolicy::shouldDispatch($paymentAccepted), 'dispatches for any state marked paid');
 rutery_payment_assert(RuteryPaymentPolicy::shouldDispatch($remotePaymentAccepted), 'dispatches for remote payment accepted when marked paid');
+rutery_payment_assert(RuteryPaymentPolicy::shouldDispatch($customProviderPaidState), 'dispatches for a custom or future provider state when marked paid');
 rutery_payment_assert(!RuteryPaymentPolicy::shouldDispatch($authorizedNotCaptured), 'waits for authorization until capture');
 rutery_payment_assert(!RuteryPaymentPolicy::shouldDispatch($authorizationVoided), 'does not dispatch a voided authorization');
 rutery_payment_assert(!RuteryPaymentPolicy::shouldDispatch($partialPayment), 'does not dispatch an unpaid partial payment');
@@ -62,4 +64,4 @@ rutery_payment_assert(!RuteryPaymentPolicy::shouldDispatch($paymentError), 'neve
 rutery_payment_assert(!RuteryPaymentPolicy::shouldDispatch($refunded), 'never dispatches a refunded order');
 rutery_payment_assert(!RuteryPaymentPolicy::shouldDispatch(null), 'fails closed without an order state');
 
-echo "PASS: 15 PrestaShop order-state dispatch policy checks" . PHP_EOL;
+echo "PASS: 16 PrestaShop order-state dispatch policy checks" . PHP_EOL;
