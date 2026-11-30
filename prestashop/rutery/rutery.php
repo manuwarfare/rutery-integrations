@@ -19,7 +19,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.2';
+        $this->version = '0.1.3';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -104,13 +104,12 @@ class Rutery extends CarrierModule
                     $this->l('Rutery Delivery carrier is ready. Carrier ID: ') . (int) $carrierId
                 );
             } catch (Throwable $exception) {
-                PrestaShopLogger::addLog(
-                    '[Rutery] Carrier repair failed: ' . $exception->getMessage(),
-                    3
-                );
+                $diagnostic = $exception->getMessage()
+                    . ' | origin=' . basename($exception->getFile()) . ':' . (int) $exception->getLine();
+                PrestaShopLogger::addLog('[Rutery] Carrier repair failed: ' . $diagnostic, 3);
                 $output .= $this->displayError(
                     $this->l('Could not create or repair the Rutery carrier: ')
-                    . Tools::safeOutput($exception->getMessage())
+                    . Tools::safeOutput($diagnostic)
                 );
             }
         }
@@ -187,6 +186,7 @@ class Rutery extends CarrierModule
 
         $html = '<div class="panel">';
         $html .= '<h3><i class="icon-truck"></i> ' . $this->l('Rutery delivery integration') . '</h3>';
+        $html .= '<p class="help-block">' . $this->l('Module build: ') . '0.1.3</p>';
         $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
         $carrierReady = false;
         if ($carrierId > 0) {
@@ -338,14 +338,7 @@ class Rutery extends CarrierModule
 
         if (!Validate::isLoadedObject($carrier)) {
             $carrier = new Carrier();
-            // Carrier.name is a scalar field in PrestaShop 9.1.4.
-            // Only delay is multilingual in CarrierCore::$definition.
-            $carrier->name = 'Rutery Delivery';
-            $carrier->delay = array();
-            foreach (Language::getLanguages(false) as $language) {
-                $idLang = (int) $language['id_lang'];
-                $carrier->delay[$idLang] = 'Live delivery quote calculated by Rutery';
-            }
+            $this->prepareRuteryCarrierFields($carrier);
 
             $carrier->id_tax_rules_group = 0;
             $carrier->is_free = 0;
@@ -357,9 +350,21 @@ class Rutery extends CarrierModule
             $carrier->grade = 0;
             $carrier->url = 'https://rutery.com/rastrear/@';
 
-            if (!$carrier->add()) {
+            $this->preflightCarrierValidation($carrier, 'before Carrier::add');
+
+            try {
+                $added = $carrier->add();
+            } catch (Throwable $exception) {
                 throw new RuntimeException(
-                    'Carrier::add() failed. ' . Db::getInstance()->getMsgError()
+                    $this->formatCarrierOperationFailure('Carrier::add', $exception, $carrier),
+                    0,
+                    $exception
+                );
+            }
+            if (!$added) {
+                throw new RuntimeException(
+                    'Carrier::add() returned false. ' . Db::getInstance()->getMsgError()
+                    . ' | ' . $this->describeCarrierValidationFields($carrier)
                 );
             }
 
@@ -367,6 +372,10 @@ class Rutery extends CarrierModule
             // but does not refresh this in-memory property before save().
             $carrier->id_reference = (int) $carrier->id;
         }
+
+        // Re-apply field types from the live PrestaShop model definition.
+        // This also handles shops that have a Carrier override changing localization metadata.
+        $this->prepareRuteryCarrierFields($carrier);
 
         $carrier->active = 1;
         $carrier->deleted = 0;
@@ -378,9 +387,21 @@ class Rutery extends CarrierModule
         $carrier->range_behavior = 0;
         $carrier->url = 'https://rutery.com/rastrear/@';
 
-        if (!$carrier->save()) {
+        $this->preflightCarrierValidation($carrier, 'before Carrier::save');
+
+        try {
+            $saved = $carrier->save();
+        } catch (Throwable $exception) {
             throw new RuntimeException(
-                'Carrier save failed. ' . Db::getInstance()->getMsgError()
+                $this->formatCarrierOperationFailure('Carrier::save', $exception, $carrier),
+                0,
+                $exception
+            );
+        }
+        if (!$saved) {
+            throw new RuntimeException(
+                'Carrier::save() returned false. ' . Db::getInstance()->getMsgError()
+                . ' | ' . $this->describeCarrierValidationFields($carrier)
             );
         }
 
@@ -431,6 +452,159 @@ class Rutery extends CarrierModule
         $this->id_carrier = (int) $carrier->id;
 
         return (int) $carrier->id;
+    }
+
+    /**
+     * Build values using the live Carrier field definition instead of assuming
+     * that every PrestaShop installation exposes the same localization metadata.
+     */
+    private function prepareRuteryCarrierFields(Carrier $carrier)
+    {
+        $definition = ObjectModel::getDefinition($carrier);
+        $localizedValues = array(
+            'name' => 'Rutery Delivery',
+            'delay' => 'Live delivery quote calculated by Rutery',
+        );
+
+        foreach ($localizedValues as $field => $value) {
+            if (!isset($definition['fields'][$field])) {
+                throw new RuntimeException('PrestaShop Carrier definition is missing field: ' . $field);
+            }
+
+            if (!empty($definition['fields'][$field]['lang'])) {
+                $translated = array();
+                foreach (Language::getLanguages(false) as $language) {
+                    $translated[(int) $language['id_lang']] = $value;
+                }
+                $carrier->{$field} = $translated;
+            } else {
+                $carrier->{$field} = $value;
+            }
+        }
+    }
+
+    /**
+     * Run the exact model field validators before Carrier::add/save and turn
+     * PHP TypeErrors into a field-specific diagnostic.
+     */
+    private function preflightCarrierValidation(Carrier $carrier, $stage)
+    {
+        $definition = ObjectModel::getDefinition($carrier);
+        $defaultLangId = (int) Configuration::get('PS_LANG_DEFAULT');
+
+        foreach ($definition['fields'] as $field => $fieldDefinition) {
+            if (empty($fieldDefinition['validate'])) {
+                continue;
+            }
+
+            $value = $carrier->{$field};
+            if (!empty($fieldDefinition['lang'])) {
+                $values = is_array($value)
+                    ? $value
+                    : array((int) (isset($carrier->id_lang) ? $carrier->id_lang : 0) => $value);
+                if (!array_key_exists($defaultLangId, $values)) {
+                    $values[$defaultLangId] = '';
+                }
+
+                foreach ($values as $languageId => $languageValue) {
+                    try {
+                        $valid = $carrier->validateField($field, $languageValue, (int) $languageId);
+                    } catch (Throwable $exception) {
+                        throw new RuntimeException(
+                            $this->formatCarrierOperationFailure(
+                                $stage . ' field ' . $field . '[' . (int) $languageId . ']',
+                                $exception,
+                                $carrier
+                            ),
+                            0,
+                            $exception
+                        );
+                    }
+                    if ($valid !== true) {
+                        throw new RuntimeException(
+                            $stage . ' failed validation for Carrier.' . $field
+                            . '[' . (int) $languageId . ']: ' . (string) $valid
+                            . ' | ' . $this->describeCarrierValidationFields($carrier)
+                        );
+                    }
+                }
+            } else {
+                try {
+                    $valid = $carrier->validateField($field, $value);
+                } catch (Throwable $exception) {
+                    throw new RuntimeException(
+                        $this->formatCarrierOperationFailure(
+                            $stage . ' field ' . $field,
+                            $exception,
+                            $carrier
+                        ),
+                        0,
+                        $exception
+                    );
+                }
+                if ($valid !== true) {
+                    throw new RuntimeException(
+                        $stage . ' failed validation for Carrier.' . $field
+                        . ': ' . (string) $valid
+                        . ' | ' . $this->describeCarrierValidationFields($carrier)
+                    );
+                }
+            }
+        }
+
+        try {
+            $carrier->validateFields();
+            $carrier->validateFieldsLang();
+        } catch (Throwable $exception) {
+            throw new RuntimeException(
+                $this->formatCarrierOperationFailure($stage . ' full model validation', $exception, $carrier),
+                0,
+                $exception
+            );
+        }
+    }
+
+    /**
+     * Include types only, never field contents, in carrier diagnostics.
+     */
+    private function describeCarrierValidationFields(Carrier $carrier)
+    {
+        $definition = ObjectModel::getDefinition($carrier);
+        $parts = array();
+
+        foreach ($definition['fields'] as $field => $fieldDefinition) {
+            if (empty($fieldDefinition['validate'])) {
+                continue;
+            }
+
+            $value = $carrier->{$field};
+            if (!empty($fieldDefinition['lang']) && is_array($value)) {
+                $types = array();
+                foreach ($value as $languageId => $languageValue) {
+                    $types[] = (int) $languageId . ':' . get_debug_type($languageValue);
+                }
+                $parts[] = $field . '=array{' . implode(',', $types) . '}';
+            } else {
+                $parts[] = $field . '=' . get_debug_type($value);
+            }
+        }
+
+        return 'Carrier validation field types: ' . implode('; ', $parts);
+    }
+
+    private function formatCarrierOperationFailure($operation, Throwable $exception, Carrier $carrier)
+    {
+        $traceParts = array();
+        foreach (array_slice($exception->getTrace(), 0, 5) as $frame) {
+            $call = (isset($frame['class']) ? $frame['class'] . (isset($frame['type']) ? $frame['type'] : '::') : '')
+                . (isset($frame['function']) ? $frame['function'] : 'unknown');
+            $traceParts[] = $call;
+        }
+
+        return $operation . ' threw ' . get_class($exception) . ': ' . $exception->getMessage()
+            . ' at ' . basename($exception->getFile()) . ':' . (int) $exception->getLine()
+            . ' | ' . $this->describeCarrierValidationFields($carrier)
+            . ' | trace=' . implode(' > ', $traceParts);
     }
 
     private function disconnectWebhookOnUninstall()
