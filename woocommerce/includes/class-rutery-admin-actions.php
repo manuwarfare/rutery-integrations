@@ -18,16 +18,15 @@ final class Rutery_WC_Admin_Actions {
 		self::authorize( 'rutery_wc_test_connection' );
 		$result = ( new Rutery_WC_API_Client() )->test_connection();
 
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'page'              => 'wc-settings',
-					'tab'               => 'rutery',
-					'rutery_connection' => is_wp_error( $result ) ? 'failed' : 'success',
-				),
-				admin_url( 'admin.php' )
-			)
+		$settings_url = add_query_arg(
+			array(
+				'page'              => 'wc-settings',
+				'tab'               => 'rutery',
+				'rutery_connection' => is_wp_error( $result ) ? 'failed' : 'success',
+			),
+			admin_url( 'admin.php' )
 		);
+		wp_safe_redirect( wp_nonce_url( $settings_url, 'rutery_wc_settings_notice', 'rutery_notice_nonce' ) );
 		exit;
 	}
 
@@ -168,16 +167,15 @@ final class Rutery_WC_Admin_Actions {
 	}
 
 	private static function redirect_webhook_result( string $result ): void {
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'page'          => 'wc-settings',
-					'tab'           => 'rutery',
-					'rutery_webhook' => $result,
-				),
-				admin_url( 'admin.php' )
-			)
+		$settings_url = add_query_arg(
+			array(
+				'page'           => 'wc-settings',
+				'tab'            => 'rutery',
+				'rutery_webhook' => $result,
+			),
+			admin_url( 'admin.php' )
 		);
+		wp_safe_redirect( wp_nonce_url( $settings_url, 'rutery_wc_settings_notice', 'rutery_notice_nonce' ) );
 		exit;
 	}
 }
