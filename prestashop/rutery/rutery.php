@@ -20,7 +20,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.7';
+        $this->version = '0.1.8';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -48,6 +48,8 @@ class Rutery extends CarrierModule
             'actionOrderStatusUpdate',
             'actionOrderStatusPostUpdate',
             'actionValidateStepComplete',
+            'displayCarrierExtraContent',
+            'actionFrontControllerSetMedia',
             'actionCarrierUpdate',
             'displayAdminOrder',
             'displayOrderDetail',
@@ -114,6 +116,16 @@ class Rutery extends CarrierModule
         if (!$this->isRegisteredInHook('actionValidateStepComplete') && !$this->registerHook('actionValidateStepComplete')) {
             $output .= $this->displayError(
                 $this->l('Could not register the checkout delivery validation hook. Rutery checkout cannot enforce the required customer phone number until this hook is registered.')
+            );
+        }
+        if (!$this->isRegisteredInHook('displayCarrierExtraContent') && !$this->registerHook('displayCarrierExtraContent')) {
+            $output .= $this->displayError(
+                $this->l('Could not register the Rutery checkout contact field. Customers will not see the delivery phone input until this hook is registered.')
+            );
+        }
+        if (!$this->isRegisteredInHook('actionFrontControllerSetMedia') && !$this->registerHook('actionFrontControllerSetMedia')) {
+            $output .= $this->displayError(
+                $this->l('Could not register the Rutery checkout field behavior. Server-side validation remains active.')
             );
         }
 
@@ -816,9 +828,80 @@ class Rutery extends CarrierModule
     }
 
     /**
-     * Rutery requires a reachable customer phone before checkout can proceed
-     * with this carrier. PrestaShop scopes this hook to the selected carrier
-     * module through the carrier's external_module_name.
+     * Render a contact field inside the Rutery carrier option.
+     * PrestaShop calls this hook only for the carrier's own module.
+     */
+    public function hookDisplayCarrierExtraContent($params)
+    {
+        $cart = $this->context->cart;
+        if (!Validate::isLoadedObject($cart)) {
+            return '';
+        }
+
+        $submitted = Tools::getValue('rutery_delivery_phone', null);
+        if ($submitted !== null && $submitted !== false) {
+            // Preserve an explicitly submitted empty value after validation fails.
+            $phone = is_scalar($submitted) ? trim((string) $submitted) : '';
+        } else {
+            $phone = RuteryOrderRepository::getCartContactPhone((int) $cart->id);
+            if ($phone === '') {
+                $deliveryAddress = new Address((int) $cart->id_address_delivery);
+                if (Validate::isLoadedObject($deliveryAddress)) {
+                    $phone = trim((string) $deliveryAddress->phone) !== ''
+                        ? (string) $deliveryAddress->phone
+                        : (string) $deliveryAddress->phone_mobile;
+                }
+
+                if ($phone === '' && (int) $cart->id_address_invoice > 0) {
+                    $invoiceAddress = new Address((int) $cart->id_address_invoice);
+                    if (Validate::isLoadedObject($invoiceAddress)) {
+                        $phone = trim((string) $invoiceAddress->phone) !== ''
+                            ? (string) $invoiceAddress->phone
+                            : (string) $invoiceAddress->phone_mobile;
+                    }
+                }
+            }
+        }
+
+        $this->context->smarty->assign(array(
+            'rutery_delivery_phone_value' => $phone,
+        ));
+
+        return $this->fetch('module:' . $this->name . '/views/templates/hook/carrier_phone.tpl');
+    }
+
+    /**
+     * Make the browser's required-field constraint conditional on the Rutery
+     * carrier option being visible. Other carriers must remain unaffected.
+     */
+    public function hookActionFrontControllerSetMedia()
+    {
+        if (
+            !isset($this->context->controller)
+            || !is_object($this->context->controller)
+            || !method_exists($this->context->controller, 'registerJavascript')
+        ) {
+            return;
+        }
+
+        if (
+            isset($this->context->controller->php_self)
+            && (string) $this->context->controller->php_self !== 'order'
+        ) {
+            return;
+        }
+
+        $this->context->controller->registerJavascript(
+            'module-rutery-delivery-contact',
+            'modules/' . $this->name . '/views/js/delivery-contact.js',
+            array('position' => 'bottom', 'priority' => 150)
+        );
+    }
+
+    /**
+     * Validate the submitted carrier-specific contact, not just saved address
+     * fields. PrestaShop passes the complete delivery-step request here and
+     * scopes the hook to the selected carrier module.
      */
     public function hookActionValidateStepComplete($params)
     {
@@ -831,24 +914,42 @@ class Rutery extends CarrierModule
             return;
         }
 
-        $deliveryAddress = new Address((int) $cart->id_address_delivery);
-        $hasPhone = Validate::isLoadedObject($deliveryAddress)
-            && RuteryPhoneNormalizer::hasPhone($deliveryAddress->phone, $deliveryAddress->phone_mobile);
+        $requestParams = isset($params['request_params']) && is_array($params['request_params'])
+            ? $params['request_params']
+            : array();
 
-        // Match buildOrderPayload(): a billing-address phone is an acceptable
-        // fallback when the delivery address does not carry a contact number.
-        if (!$hasPhone && (int) $cart->id_address_invoice > 0) {
-            $invoiceAddress = new Address((int) $cart->id_address_invoice);
-            $hasPhone = Validate::isLoadedObject($invoiceAddress)
-                && RuteryPhoneNormalizer::hasPhone($invoiceAddress->phone, $invoiceAddress->phone_mobile);
+        $fallbackPhone = '';
+        $deliveryAddress = new Address((int) $cart->id_address_delivery);
+        if (Validate::isLoadedObject($deliveryAddress)) {
+            $fallbackPhone = trim((string) $deliveryAddress->phone) !== ''
+                ? (string) $deliveryAddress->phone
+                : (string) $deliveryAddress->phone_mobile;
         }
 
-        if ($hasPhone) {
+        if ($fallbackPhone === '' && (int) $cart->id_address_invoice > 0) {
+            $invoiceAddress = new Address((int) $cart->id_address_invoice);
+            if (Validate::isLoadedObject($invoiceAddress)) {
+                $fallbackPhone = trim((string) $invoiceAddress->phone) !== ''
+                    ? (string) $invoiceAddress->phone
+                    : (string) $invoiceAddress->phone_mobile;
+            }
+        }
+
+        $phone = RuteryPhoneNormalizer::resolveCheckoutPhone($requestParams, $fallbackPhone);
+        if (!RuteryPhoneNormalizer::hasPhone($phone, '')) {
+            RuteryOrderRepository::deleteCartContactPhone((int) $cart->id);
+            $params['completed'] = false;
+            $message = $this->l('A phone number is required for Rutery Delivery. Enter the contact number in the Rutery Delivery section before continuing.');
+        } elseif (!RuteryOrderRepository::saveCartContactPhone((int) $cart->id, $phone)) {
+            $params['completed'] = false;
+            $message = $this->l('Rutery could not save the delivery contact number. Please try again.');
+            PrestaShopLogger::addLog(
+                '[Rutery] Could not save checkout contact phone for cart #' . (int) $cart->id,
+                3
+            );
+        } else {
             return;
         }
-
-        $params['completed'] = false;
-        $message = $this->l('A phone number is required to use Rutery Delivery. Please edit your delivery or invoice address and add a phone number before continuing.');
 
         if (
             isset($this->context->controller->errors)
@@ -882,6 +983,19 @@ class Rutery extends CarrierModule
         if (!RuteryOrderRepository::createPending((int) $order->id, $externalCode)) {
             PrestaShopLogger::addLog('[Rutery] Could not persist the PrestaShop order link for order #' . (int) $order->id, 3);
             return;
+        }
+
+        // Transfer the temporary cart contact to the order so bank-transfer
+        // orders retain it until PrestaShop marks the payment as accepted.
+        $cartPhone = RuteryOrderRepository::getCartContactPhone((int) $order->id_cart);
+        if (RuteryPhoneNormalizer::hasPhone($cartPhone, '')) {
+            if (!RuteryOrderRepository::saveDeliveryPhone((int) $order->id, $cartPhone)) {
+                $message = 'Could not persist the Rutery delivery phone on PrestaShop order #' . (int) $order->id . '.';
+                RuteryOrderRepository::saveError((int) $order->id, $message);
+                PrestaShopLogger::addLog('[Rutery] ' . $message, 3);
+                return;
+            }
+            RuteryOrderRepository::deleteCartContactPhone((int) $order->id_cart);
         }
 
         $initialOrderStatus = isset($params['orderStatus']) ? $params['orderStatus'] : null;
@@ -1047,10 +1161,22 @@ class Rutery extends CarrierModule
             }
         }
 
-        $shippingPhone = trim((string) $deliveryAddress->phone) !== '' ? (string) $deliveryAddress->phone : (string) $deliveryAddress->phone_mobile;
-        $phoneCountry = new Country((int) $deliveryAddress->id_country);
-        if (trim($shippingPhone) === '') {
-            $shippingPhone = trim((string) $billingAddress->phone) !== '' ? (string) $billingAddress->phone : (string) $billingAddress->phone_mobile;
+        $orderLink = RuteryOrderRepository::getByOrderId((int) $order->id);
+        $shippingPhone = $orderLink && isset($orderLink['delivery_phone'])
+            ? trim((string) $orderLink['delivery_phone'])
+            : '';
+        $phoneCountry = new Country((int) $address->id_country);
+
+        if ($shippingPhone === '' && Validate::isLoadedObject($deliveryAddress)) {
+            $shippingPhone = trim((string) $deliveryAddress->phone) !== ''
+                ? (string) $deliveryAddress->phone
+                : (string) $deliveryAddress->phone_mobile;
+            $phoneCountry = new Country((int) $deliveryAddress->id_country);
+        }
+        if ($shippingPhone === '' && Validate::isLoadedObject($billingAddress)) {
+            $shippingPhone = trim((string) $billingAddress->phone) !== ''
+                ? (string) $billingAddress->phone
+                : (string) $billingAddress->phone_mobile;
             $phoneCountry = new Country((int) $billingAddress->id_country);
         }
 
