@@ -16,7 +16,7 @@ This directory contains the native WooCommerce plugin. It connects a store to th
 - Saves Rutery order ID and tracking URL to WooCommerce order metadata.
 - Registers a dedicated Rutery webhook subscription.
 - Verifies HMAC-SHA256 signatures against the original request body, checks the five-minute timestamp window and deduplicates webhook IDs.
-- Applies delivery events to WooCommerce order statuses, including moving a delivered Rutery order to WooCommerce Completed.
+- Stores a separate Rutery delivery stage on the WooCommerce order. A delivered Rutery order moves a previously paid WooCommerce order to Completed; built-in Cash on Delivery orders remain Processing until the store confirms payment collection, with a clear order note.
 - Shows the current Rutery delivery stage and linked Rutery order ID in the WooCommerce admin order, with a protected manual status refresh using `GET /orders/{id}/status`.
 - Prevents delayed webhooks from reverting a delivery that has already reached a terminal state.
 - Sends a cancellation request when a WooCommerce order is cancelled.
@@ -77,7 +77,7 @@ A Rutery quote is not a price reservation. Rutery calculates the delivery price 
 
 The receiver maps `order.created`, `order.assigned`, `order.at_pickup`, `order.on_way`, `order.delivered` and `order.cancelled` into a stored Rutery delivery stage. A delivered Rutery order changes the WooCommerce order to **Completed**; cancellation changes it to **Cancelled**. The admin order displays the latest Rutery stage. Because webhooks are delivered at least once and may arrive late, an older event cannot move a delivery backwards.
 
-Administrators can use **Refresh status from Rutery** on an order to read the current state through `GET /orders/{id}/status`. This is a recovery path if a webhook delivery was missed; it also records the synchronization in the WooCommerce order notes.
+Administrators can use **Refresh status from Rutery** on an order to read the current state through `GET /orders/{id}/status`. This is a recovery path if a webhook delivery was missed; it also records the synchronization in the WooCommerce order notes. For the built-in Cash on Delivery gateway, delivery completion does not automatically confirm payment or change the WooCommerce order to Completed. The merchant must confirm collection first, following WooCommerce's COD workflow.
 
 The callback URL is:
 
@@ -112,7 +112,8 @@ Rutery returns both USD and VES amounts. This implementation only offers the shi
 - [ ] Quote an out-of-zone destination and confirm the method is unavailable.
 - [ ] Complete a paid test order and confirm exactly one Rutery order is created.
 - [ ] Verify a Venezuelan customer phone such as `04142300408` is sent to Rutery as `+584142300408` when the checkout country is Venezuela.
-- [ ] Verify an order moved to Delivered by the rider becomes Completed in WooCommerce after the `order.delivered` webhook.
+- [ ] Verify a prepaid order moved to Delivered by the rider becomes Completed in WooCommerce after the `order.delivered` webhook.
+- [ ] Verify a Cash on Delivery order shows Rutery status Delivered but remains Processing until the merchant confirms collection and marks it Completed.
 - [ ] Use **Refresh status from Rutery** to reconcile an order when a webhook is intentionally unavailable.
 - [ ] Retry the same order creation and confirm the same Rutery order is returned.
 - [ ] Register the webhook and inspect the subscription in Rutery.
