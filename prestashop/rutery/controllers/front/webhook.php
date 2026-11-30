@@ -34,9 +34,7 @@ class RuteryWebhookModuleFrontController extends ModuleFrontController
             $this->respond(401, array('ok' => false, 'error' => 'stale_webhook'));
         }
 
-        $signedContent = "v1\n" . $timestamp . "\n" . $webhookId . "\n" . $rawBody;
-        $expected = 'sha256=' . hash_hmac('sha256', $signedContent, $secret);
-        if (!hash_equals($expected, $signature)) {
+        if (!RuteryWebhookSecurity::verifySignature($secret, $timestamp, $webhookId, $rawBody, $signature)) {
             $this->respond(401, array('ok' => false, 'error' => 'invalid_signature'));
         }
 
