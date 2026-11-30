@@ -21,12 +21,14 @@ trap 'rm -rf "$STAGING_DIR"' EXIT
 
 cp -R "$PLUGIN_DIR" "$STAGING_DIR/rutery-woocommerce"
 rm -rf "$STAGING_DIR/rutery-woocommerce/tests"
+cp "$ROOT_DIR/LICENSE" "$STAGING_DIR/rutery-woocommerce/LICENSE"
 
 OUTPUT="$DIST_DIR/rutery-woocommerce-$VERSION.zip"
 rm -f "$OUTPUT"
 (
   cd "$STAGING_DIR"
   zip -qr "$OUTPUT" rutery-woocommerce
+  zip -T "$OUTPUT" >/dev/null
 )
 
 echo "Created $OUTPUT"
