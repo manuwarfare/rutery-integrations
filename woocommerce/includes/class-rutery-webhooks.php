@@ -119,34 +119,18 @@ final class Rutery_WC_Webhooks {
 			update_option( $dedupe_key, array( 'state' => 'done', 'processed_at' => time() ), false );
 			return new WP_REST_Response( array( 'ok' => true, 'ignored' => true ), 200 );
 		}
-		$statuses   = array(
-			'order.assigned'  => 'processing',
-			'order.at_pickup' => 'processing',
-			'order.on_way'    => 'processing',
-			'order.delivered' => 'completed',
-			'order.cancelled' => 'cancelled',
-		);
-
-		if ( 'order.cancelled' === $event_name ) {
-			$order->update_meta_data( '_rutery_cancel_requested', 'yes' );
+		$status_details = Rutery_WC_Delivery_Status::from_event( $event_name );
+		if ( ! $status_details ) {
+			update_option( $dedupe_key, array( 'state' => 'done', 'processed_at' => time() ), false );
+			return new WP_REST_Response( array( 'ok' => true, 'ignored' => true ), 200 );
 		}
 
-		if ( isset( $statuses[ $event_name ] ) ) {
-			$new_status = $statuses[ $event_name ];
-			if ( $order->get_status() !== $new_status ) {
-				$order->update_status(
-					$new_status,
-					sprintf(
-						/* translators: 1: Rutery event name, 2: Rutery order ID */
-						__( 'Rutery update: %1$s (Rutery order #%2$s).', 'rutery-woocommerce' ),
-						$event_name,
-						isset( $event['orden_id'] ) ? absint( $event['orden_id'] ) : 0
-					)
-				);
-			}
+		$applied = Rutery_WC_Delivery_Status::apply_to_order( $order, $status_details, 'webhook' );
+		$order->update_meta_data( '_rutery_last_event_received', $event_name );
+		$order->update_meta_data( '_rutery_last_event_received_at', current_time( 'mysql' ) );
+		if ( $applied ) {
+			$order->update_meta_data( '_rutery_last_event', $event_name );
 		}
-
-		$order->update_meta_data( '_rutery_last_event', $event_name );
 		$order->save();
 
 		// Mark the event complete only after the WooCommerce order was updated.
