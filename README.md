@@ -8,9 +8,25 @@ All platform plugins and connectors live in this repository, each isolated in it
 
 | Platform | Directory | Status |
 | --- | --- | --- |
-| WooCommerce | `woocommerce/` | First implementation |
+| WooCommerce | `woocommerce/` | Development: native shipping, order lifecycle, signed webhooks and package tooling; live platform validation pending |
 | PrestaShop | `prestashop/` | Planned |
 | Shopify | `shopify/` | Planned |
+
+## Local development checks
+
+WooCommerce PHP syntax and webhook regression checks:
+
+```bash
+bash scripts/test-woocommerce.sh
+```
+
+Build the installable WordPress ZIP:
+
+```bash
+bash scripts/package-woocommerce.sh
+```
+
+The package is generated under `dist/`. Live WordPress installation, classic checkout and Checkout Blocks acceptance tests remain mandatory before a public production release.
 
 ## Rutery API
 
