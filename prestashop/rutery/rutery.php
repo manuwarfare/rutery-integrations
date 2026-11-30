@@ -19,7 +19,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.1';
+        $this->version = '0.1.2';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -338,11 +338,12 @@ class Rutery extends CarrierModule
 
         if (!Validate::isLoadedObject($carrier)) {
             $carrier = new Carrier();
-            $carrier->name = array();
+            // Carrier.name is a scalar field in PrestaShop 9.1.4.
+            // Only delay is multilingual in CarrierCore::$definition.
+            $carrier->name = 'Rutery Delivery';
             $carrier->delay = array();
             foreach (Language::getLanguages(false) as $language) {
                 $idLang = (int) $language['id_lang'];
-                $carrier->name[$idLang] = 'Rutery Delivery';
                 $carrier->delay[$idLang] = 'Live delivery quote calculated by Rutery';
             }
 
