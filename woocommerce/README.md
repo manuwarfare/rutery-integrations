@@ -10,7 +10,7 @@ This directory contains the native WooCommerce plugin. It connects a store to th
 - Read-only connection test using the authenticated orders endpoint.
 - Native shipping-zone method with live quotes from `POST /quote`.
 - Uses Rutery's USD amount for USD stores and VES amount for VES stores. Other store currencies are intentionally not converted or guessed.
-- Creates a Rutery delivery when a WooCommerce order enters Processing or Completed.
+- Creates a Rutery delivery only when an order that selected the Rutery shipping method enters Processing or Completed.
 - Uses a stable store-scoped `codigo_externo` (`WC-{store_fingerprint}-{order_id}`) so retries resolve to the original Rutery order without collisions between stores using the same merchant account.
 - Saves Rutery order ID and tracking URL to WooCommerce order metadata.
 - Registers a dedicated Rutery webhook subscription.
@@ -24,7 +24,7 @@ This directory contains the native WooCommerce plugin. It connects a store to th
 - The shipping method uses WooCommerce's native server-side shipping-method API, which the official WooCommerce Blocks documentation lists as supported without extra block-specific code. The plugin declares Cart/Checkout Blocks compatibility on that basis; a real Blocks checkout test is still pending before production release.
 - Real-store integration tests have not been run.
 - Automated PHP/WooCommerce test suite and package installation checks are pending.
-- Administrative retry controls, full error diagnostics and operational support documentation are pending.
+- Administrative manual-retry controls, full error diagnostics and operational support documentation are pending.
 - Compatibility has not yet been certified against the current supported WordPress/WooCommerce matrix.
 
 Do not interpret the current implementation list as production readiness.
