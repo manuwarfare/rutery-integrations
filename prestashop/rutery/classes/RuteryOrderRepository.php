@@ -273,7 +273,9 @@ class RuteryOrderRepository
             $updated = Db::getInstance()->update(
                 'rutery_webhook',
                 array('delivery_state' => 'processing', 'started_at' => $now, 'processed_at' => null),
-                'webhook_id = "' . pSQL($webhookId) . '" AND delivery_state = "processing"'
+                'webhook_id = "' . pSQL($webhookId) . '"'
+                    . ' AND delivery_state = "processing"'
+                    . ' AND started_at = "' . pSQL($existing['started_at']) . '"'
             );
             return $updated ? 'claimed' : 'busy';
         }
