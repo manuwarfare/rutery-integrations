@@ -131,3 +131,13 @@ Rutery returns both USD and VES amounts. This implementation only offers the shi
 ## Version history
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+
+## WordPress.org plugin icon
+
+The official Rutery logo is prepared for the WordPress.org plugin directory in the separate repository path `wordpress.org-assets/woocommerce/`:
+
+- `icon-128x128.png`: standard plugin directory icon.
+- `icon-256x256.png`: high-DPI/retina icon.
+
+When publishing the branding update, copy these files into the plugin's WordPress.org SVN `assets/` directory, alongside `trunk/` (not into `trunk/assets/`). These directory assets are intentionally kept outside the installable plugin source and are not included in the WooCommerce ZIP. WordPress.org serves cached copies, so a new icon may take a while to appear after upload.
