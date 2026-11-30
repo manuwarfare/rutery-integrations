@@ -68,9 +68,10 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		echo '<p><a class="button button-secondary" href="' . esc_url( $url ) . '">' . esc_html__( 'Test Rutery connection', 'rutery-woocommerce' ) . '</a></p>';
 
 		if ( isset( $_GET['rutery_webhook'] ) ) {
-			$registered = 'success' === sanitize_key( wp_unslash( $_GET['rutery_webhook'] ) );
+			$webhook_result = sanitize_key( wp_unslash( $_GET['rutery_webhook'] ) );
+			$registered = in_array( $webhook_result, array( 'success', 'deleted' ), true );
 			echo '<div class="notice ' . ( $registered ? 'notice-success' : 'notice-error' ) . '"><p>';
-			$message = 'deleted' === sanitize_key( wp_unslash( $_GET['rutery_webhook'] ) )
+			$message = 'deleted' === $webhook_result
 				? __( 'Rutery webhook subscription disconnected.', 'rutery-woocommerce' )
 				: ( $registered ? __( 'Rutery webhook subscription registered.', 'rutery-woocommerce' ) : __( 'Webhook operation failed. Check the API key and public HTTPS access.', 'rutery-woocommerce' ) );
 			echo esc_html( $message );
