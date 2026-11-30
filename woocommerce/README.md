@@ -23,11 +23,24 @@ This directory contains the native WooCommerce plugin. It connects a store to th
 
 - The shipping method uses WooCommerce's native server-side shipping-method API, which the official WooCommerce Blocks documentation lists as supported without extra block-specific code. The plugin declares Cart/Checkout Blocks compatibility on that basis; a real Blocks checkout test is still pending before production release.
 - Real-store integration tests have not been run.
-- Automated PHP/WooCommerce test suite and package installation checks are pending.
+- The local PHP syntax and webhook-signature checks are included in the repository; they still need to be executed in an environment with PHP CLI. WordPress installation and live package activation checks remain pending.
 - Administrative manual-retry controls, full error diagnostics and operational support documentation are pending.
 - Compatibility has not yet been certified against the current supported WordPress/WooCommerce matrix.
 
 Do not interpret the current implementation list as production readiness.
+
+## Local validation and package build
+
+From the repository root:
+
+```bash
+bash scripts/test-woocommerce.sh
+bash scripts/package-woocommerce.sh
+```
+
+The test runner lints every PHP file and runs the dependency-free webhook signature regression checks. The package script creates `dist/rutery-woocommerce-0.1.0.zip`; the ZIP contains a top-level `rutery-woocommerce/` plugin directory and excludes the development tests.
+
+These local checks do not replace installation and checkout testing in a real WordPress/WooCommerce site. A successful ZIP build is not a production-readiness certification.
 
 ## Installation for development
 
@@ -76,7 +89,8 @@ Rutery returns both USD and VES amounts. This implementation only offers the shi
 
 ## Manual test checklist
 
-- [ ] Install and activate with supported PHP and WooCommerce.
+- [ ] Build the ZIP with `bash scripts/package-woocommerce.sh` and inspect its top-level folder.
+- [ ] Install and activate the ZIP in a clean WordPress site with supported PHP and WooCommerce.
 - [ ] Configure API URL, API key and webhook secret.
 - [ ] Test connection with valid and invalid API keys.
 - [ ] Confirm the shipping method appears only in configured zones.
@@ -86,6 +100,7 @@ Rutery returns both USD and VES amounts. This implementation only offers the shi
 - [ ] Retry the same order creation and confirm the same Rutery order is returned.
 - [ ] Register the webhook and inspect the subscription in Rutery.
 - [ ] Deliver valid, invalid-signature, stale and duplicate webhook requests.
+- [ ] Confirm dotted event names such as `order.delivered` update the matching WooCommerce status.
 - [ ] Verify assigned, at-pickup, on-way, delivered and cancelled events.
 - [ ] Cancel a WooCommerce order before rider pickup and inspect the Rutery response.
 - [ ] Simulate network failure and verify bounded retry behavior.
