@@ -171,8 +171,11 @@ final class Rutery_WC_Order_Integration {
 		echo '<p><strong>' . esc_html__( 'Rutery delivery status:', 'rutery-delivery-for-woocommerce' ) . '</strong> ' . esc_html( $label ) . '</p>';
 		echo '<p><strong>' . esc_html__( 'Rutery order:', 'rutery-delivery-for-woocommerce' ) . '</strong> #' . esc_html( (string) $rutery_id ) . '</p>';
 		if ( '' !== $updated ) {
-			/* translators: %s: Date and time of the most recent Rutery delivery status update. */
-			$last_update_label = sprintf( __( 'Last Rutery status update: %s', 'rutery-delivery-for-woocommerce' ), $updated );
+			$last_update_label = sprintf(
+				/* translators: %s: Date and time of the most recent Rutery delivery status update. */
+				__( 'Last Rutery status update: %s', 'rutery-delivery-for-woocommerce' ),
+				$updated
+			);
 			echo '<p class="description">' . esc_html( $last_update_label ) . '</p>';
 		}
 
