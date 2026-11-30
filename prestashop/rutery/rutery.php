@@ -346,6 +346,25 @@ class Rutery extends CarrierModule
         }
     }
 
+    private function getCountryName($country)
+    {
+        if (!Validate::isLoadedObject($country)) {
+            return '';
+        }
+
+        $name = $country->name;
+        if (is_array($name)) {
+            $languageId = (int) $this->context->language->id;
+            if (isset($name[$languageId])) {
+                return (string) $name[$languageId];
+            }
+            $first = reset($name);
+            return is_string($first) ? $first : (string) $country->iso_code;
+        }
+
+        return trim((string) $name) !== '' ? (string) $name : (string) $country->iso_code;
+    }
+
     public function getOrderShippingCost($params, $shippingCost)
     {
         return $this->getOrderShippingCostExternal($params);
@@ -370,11 +389,7 @@ class Rutery extends CarrierModule
             }
 
             $country = new Country((int) $address->id_country);
-            $countryName = '';
-            if (Validate::isLoadedObject($country)) {
-                $languageId = (int) $this->context->language->id;
-                $countryName = isset($country->name[$languageId]) ? $country->name[$languageId] : $country->iso_code;
-            }
+            $countryName = $this->getCountryName($country);
 
             $stateName = '';
             if ((int) $address->id_state > 0) {
@@ -523,11 +538,7 @@ class Rutery extends CarrierModule
         }
 
         $country = new Country((int) $address->id_country);
-        $countryName = '';
-        if (Validate::isLoadedObject($country)) {
-            $languageId = (int) $this->context->language->id;
-            $countryName = isset($country->name[$languageId]) ? $country->name[$languageId] : $country->iso_code;
-        }
+        $countryName = $this->getCountryName($country);
 
         $stateName = '';
         if ((int) $address->id_state > 0) {
