@@ -1,5 +1,13 @@
 # Rutery PrestaShop changelog
 
+## 0.1.6
+
+- Only acknowledge Rutery webhooks after the logistics status, cancellation marker (when applicable), and deduplication completion are persisted successfully.
+- Return a retryable HTTP 503 when webhook processing or persistence fails; release the processing claim and log release failures.
+- Make manual status refresh report database persistence failures instead of redirecting as if the update succeeded.
+- Rebuild the required 32 × 32 module icon from the original Rutery brand PNG without changing the artwork.
+- Expand regression checks for cancellation ordering and repeated events.
+
 ## 0.1.5
 
 - Replace payment-module allowlisting with PrestaShop OrderState metadata.
