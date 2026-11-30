@@ -120,7 +120,7 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - [ ] Test an unsupported currency and confirm no invented conversion is applied.
 - [ ] Place a Rutery order using bank transfer and confirm no Rutery delivery is created while its OrderState is unpaid; confirm payment in PrestaShop and verify exactly one Rutery delivery is then created.
 - [ ] Place a Rutery order using cheque and confirm it remains awaiting payment until a paid OrderState is applied.
-- [ ] Place a Rutery order using the standard `ps_cashondelivery` module and confirm the delivery is created at checkout.
+- [ ] Place a Rutery order in the native Cash on Delivery validation state and confirm that the delivery is created at checkout, independent of the payment-module name.
 - [ ] Verify every provider dispatches when its PrestaShop order state is marked paid, while native Cash on Delivery validation dispatches before payment.
 - [ ] Place a paid Rutery order and confirm exactly one Rutery delivery is created.
 - [ ] Confirm a Venezuelan national phone is sent in international format, e.g. `04142300408` → `+584142300408`.
