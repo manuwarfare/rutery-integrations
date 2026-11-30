@@ -14,4 +14,6 @@ find "$PLUGIN_DIR" -type f -name '*.php' -print0 | while IFS= read -r -d '' file
 done
 
 php "$PLUGIN_DIR/tests/test-webhook-signature.php"
+php "$PLUGIN_DIR/tests/test-phone-normalizer.php"
+php "$PLUGIN_DIR/tests/test-delivery-status.php"
 echo "WooCommerce local checks completed."
