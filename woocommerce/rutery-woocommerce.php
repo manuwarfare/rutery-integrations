@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Rutery Delivery for WooCommerce
  * Description: Native WooCommerce delivery quotes and order handoff to Rutery.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'RUTERY_WC_VERSION', '0.1.2' );
+define( 'RUTERY_WC_VERSION', '0.1.3' );
 define( 'RUTERY_WC_FILE', __FILE__ );
 define( 'RUTERY_WC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'RUTERY_WC_URL', plugin_dir_url( __FILE__ ) );
@@ -36,7 +36,7 @@ add_action(
 			add_action(
 				'admin_notices',
 				static function (): void {
-					echo '<div class="notice notice-error"><p>' . esc_html__( 'Rutery Delivery requires WooCommerce to be installed and active.', 'rutery-woocommerce' ) . '</p></div>';
+					echo '<div class="notice notice-error"><p>' . esc_html__( 'Rutery Delivery requires WooCommerce to be installed and active.', 'rutery-delivery-for-woocommerce' ) . '</p></div>';
 				}
 			);
 			return;
