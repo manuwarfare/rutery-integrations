@@ -43,6 +43,10 @@ add_action(
 		}
 
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-api-client.php';
+		if ( is_admin() ) {
+			require_once RUTERY_WC_PATH . 'includes/class-rutery-admin-actions.php';
+			Rutery_WC_Admin_Actions::init();
+		}
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-webhooks.php';
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-order-integration.php';
 
@@ -69,7 +73,6 @@ add_action(
 				'woocommerce_get_settings_pages',
 				static function ( array $pages ): array {
 					require_once RUTERY_WC_PATH . 'includes/class-rutery-settings.php';
-					Rutery_WC_Settings::register_admin_actions();
 					$pages[] = new Rutery_WC_Settings();
 					return $pages;
 				}
