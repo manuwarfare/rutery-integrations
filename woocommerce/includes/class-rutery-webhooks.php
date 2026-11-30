@@ -21,6 +21,33 @@ final class Rutery_WC_Webhooks {
 		);
 	}
 
+	/**
+	 * Verify Rutery's v1 signature over the exact transmitted request body.
+	 * The optional clock makes timestamp-window tests deterministic.
+	 */
+	public static function verify_signature(
+		string $secret,
+		string $timestamp,
+		string $webhook_id,
+		string $raw_body,
+		string $signature,
+		?int $now = null
+	): bool {
+		$now = $now ?? time();
+		if (
+			'' === $secret
+			|| ! preg_match( '/^\\d{10}$/', $timestamp )
+			|| ! preg_match( '/^\\d+$/', $webhook_id )
+			|| abs( $now - (int) $timestamp ) > 300
+		) {
+			return false;
+		}
+
+		$signed_content = "v1\\n" . $timestamp . "\\n" . $webhook_id . "\\n" . $raw_body;
+		$expected       = 'sha256=' . hash_hmac( 'sha256', $signed_content, $secret );
+		return hash_equals( $expected, $signature );
+	}
+
 	public static function receive( WP_REST_Request $request ): WP_REST_Response {
 		$secret    = (string) get_option( 'woocommerce_rutery_webhook_secret', '' );
 		$signature = (string) $request->get_header( 'x-signature-256' );
@@ -36,10 +63,7 @@ final class Rutery_WC_Webhooks {
 			return new WP_REST_Response( array( 'ok' => false, 'error' => 'stale_webhook' ), 401 );
 		}
 
-		$signed_content = "v1\n" . $timestamp . "\n" . $webhook_id . "\n" . $raw_body;
-		$expected       = 'sha256=' . hash_hmac( 'sha256', $signed_content, $secret );
-
-		if ( ! hash_equals( $expected, $signature ) ) {
+		if ( ! self::verify_signature( $secret, $timestamp, $webhook_id, $raw_body, $signature ) ) {
 			return new WP_REST_Response( array( 'ok' => false, 'error' => 'invalid_signature' ), 401 );
 		}
 
@@ -77,7 +101,13 @@ final class Rutery_WC_Webhooks {
 			return new WP_REST_Response( array( 'ok' => false, 'error' => 'order_not_found' ), 404 );
 		}
 
-		$event_name = sanitize_key( (string) $event['evento'] );
+		// Rutery event identifiers intentionally contain dots. sanitize_key()
+		// strips those dots and would prevent every status transition from matching.
+		$event_name = (string) $event['evento'];
+		if ( ! in_array( $event_name, array( 'order.created', 'order.assigned', 'order.at_pickup', 'order.on_way', 'order.delivered', 'order.cancelled' ), true ) ) {
+			update_option( $dedupe_key, array( 'state' => 'done', 'processed_at' => time() ), false );
+			return new WP_REST_Response( array( 'ok' => true, 'ignored' => true ), 200 );
+		}
 		$statuses   = array(
 			'order.assigned'  => 'processing',
 			'order.at_pickup' => 'processing',
