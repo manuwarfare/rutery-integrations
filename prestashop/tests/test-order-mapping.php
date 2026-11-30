@@ -31,5 +31,22 @@ rutery_status_assert(
     RuteryOrderRepository::findOrderIdFromExternalCode('WC-0123456789ab-101', '0123456789ab') === 0,
     'rejects a WooCommerce external code'
 );
+rutery_status_assert(
+    RuteryOrderRepository::canAdvanceStatus('pending', 'created'),
+    'allows created event to move pending order state forward'
+);
+rutery_status_assert(
+    RuteryOrderRepository::canAdvanceStatus('on_way', 'delivered'),
+    'allows delivered to follow on-way'
+);
+rutery_status_assert(
+    !RuteryOrderRepository::canAdvanceStatus('delivered', 'on_way'),
+    'prevents a delayed on-way webhook from regressing delivered'
+);
+rutery_status_assert(
+    !RuteryOrderRepository::canAdvanceStatus('cancelled', 'delivered'),
+    'does not revive a cancelled delivery'
+);
 
-echo "PASS: 11 PrestaShop delivery status and store-isolation checks" . PHP_EOL;
+
+echo "PASS: 15 PrestaShop delivery status and store-isolation checks" . PHP_EOL;
