@@ -50,4 +50,9 @@ foreach ($cases as $case) {
     rutery_phone_assert($actual === $case[2], $case[3] . ' (expected ' . $case[2] . ', received ' . $actual . ')');
 }
 
-echo 'PASS: ' . count($cases) . " PrestaShop phone normalization checks" . PHP_EOL;
+rutery_phone_assert(RuteryPhoneNormalizer::hasPhone('04142300408', ''), 'accepts the main address phone field');
+rutery_phone_assert(RuteryPhoneNormalizer::hasPhone('', '04142300408'), 'accepts the mobile address phone field');
+rutery_phone_assert(RuteryPhoneNormalizer::hasPhone(' ', ' 04142300408 '), 'ignores whitespace and accepts a populated mobile field');
+rutery_phone_assert(!RuteryPhoneNormalizer::hasPhone('', '   '), 'rejects an address with both phone fields empty');
+
+echo 'PASS: ' . (count($cases) + 4) . " PrestaShop phone normalization and required-field checks" . PHP_EOL;
