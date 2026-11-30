@@ -43,6 +43,7 @@ class Rutery extends CarrierModule
 
         $hooks = array(
             'actionValidateOrder',
+            'actionOrderStatusUpdate',
             'actionCarrierUpdate',
             'displayAdminOrder',
             'displayOrderDetail',
@@ -93,6 +94,10 @@ class Rutery extends CarrierModule
     public function getContent()
     {
         $output = '';
+
+        if (Tools::isSubmit('submitRuteryRefreshOrderStatus')) {
+            $this->refreshOrderStatus((int) Tools::getValue('id_order'));
+        }
 
         if (Tools::isSubmit('submitRuterySettings')) {
             $output .= $this->saveSettings();
@@ -553,6 +558,76 @@ class Rutery extends CarrierModule
         }
     }
 
+    public function hookActionOrderStatusUpdate($params)
+    {
+        $newStatus = isset($params['newOrderStatus']) ? $params['newOrderStatus'] : null;
+        $orderId = isset($params['id_order']) ? (int) $params['id_order'] : 0;
+        $cancelledStateId = (int) Configuration::get('PS_OS_CANCELED');
+
+        if (
+            $orderId < 1
+            || !is_object($newStatus)
+            || (int) $newStatus->id !== $cancelledStateId
+        ) {
+            return;
+        }
+
+        $record = RuteryOrderRepository::getByOrderId($orderId);
+        if (
+            !$record
+            || (int) $record['id_rutery_order'] < 1
+            || (int) $record['cancel_requested'] === 1
+            || $record['delivery_status'] === 'cancelled'
+        ) {
+            return;
+        }
+
+        try {
+            (new RuteryApiClient())->cancelOrder(
+                (int) $record['id_rutery_order'],
+                'PrestaShop order cancelled by the store.'
+            );
+            RuteryOrderRepository::markCancellationRequested($orderId);
+        } catch (Exception $exception) {
+            RuteryOrderRepository::saveError($orderId, $exception->getMessage());
+            PrestaShopLogger::addLog('[Rutery] Cancellation for PrestaShop order #' . $orderId . ' was not confirmed: ' . $exception->getMessage(), 2);
+        }
+    }
+
+    private function refreshOrderStatus($orderId)
+    {
+        $record = $orderId > 0 ? RuteryOrderRepository::getByOrderId($orderId) : false;
+        if (!$record || (int) $record['id_rutery_order'] < 1) {
+            $this->context->controller->errors[] = $this->l('This PrestaShop order has no linked Rutery delivery.');
+            return;
+        }
+
+        try {
+            $response = (new RuteryApiClient())->getOrderStatus((int) $record['id_rutery_order']);
+            $ruteryOrder = isset($response['orden']) && is_array($response['orden']) ? $response['orden'] : array();
+            if (
+                (int) (isset($ruteryOrder['id']) ? $ruteryOrder['id'] : 0) !== (int) $record['id_rutery_order']
+                || empty($ruteryOrder['estatus'])
+            ) {
+                throw new RuntimeException('Rutery returned an incomplete or mismatched status response.');
+            }
+
+            $status = RuteryOrderRepository::mapApiStatus($ruteryOrder['estatus']);
+            if ($status === 'unknown') {
+                throw new RuntimeException('Rutery returned an unsupported delivery status.');
+            }
+
+            RuteryOrderRepository::updateStatus($orderId, $status, 'manual_status_refresh');
+            Tools::redirectAdmin($this->context->link->getAdminLink('AdminOrders', true, array(), array(
+                'id_order' => $orderId,
+                'vieworder' => 1,
+            )));
+        } catch (Exception $exception) {
+            RuteryOrderRepository::saveError($orderId, $exception->getMessage());
+            $this->context->controller->errors[] = $this->l('Rutery status refresh failed: ') . Tools::safeOutput($exception->getMessage());
+        }
+    }
+
     public function hookDisplayAdminOrder($params)
     {
         $orderId = isset($params['id_order']) ? (int) $params['id_order'] : 0;
@@ -561,12 +636,19 @@ class Rutery extends CarrierModule
             return '';
         }
 
+        $refreshAction = $this->context->link->getAdminLink('AdminModules', true)
+            . '&configure=' . $this->name
+            . '&tab_module=' . $this->tab
+            . '&module_name=' . $this->name;
+
         $this->context->smarty->assign(array(
             'rutery_status_label' => $this->l(RuteryOrderRepository::labelForStatus($record['delivery_status'])),
             'rutery_tracking_url' => (string) $record['tracking_url'],
             'rutery_order_id' => (int) $record['id_rutery_order'],
             'rutery_last_sync' => (string) $record['last_sync'],
             'rutery_last_error' => (string) $record['last_error'],
+            'rutery_refresh_action' => $refreshAction,
+            'rutery_order_id_local' => $orderId,
         ));
 
         return $this->fetch('module:' . $this->name . '/views/templates/hook/admin_order.tpl');
