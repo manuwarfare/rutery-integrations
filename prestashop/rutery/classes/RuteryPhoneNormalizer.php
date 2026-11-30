@@ -22,6 +22,26 @@ class RuteryPhoneNormalizer
     }
 
     /**
+     * Resolve the contact supplied in the carrier-specific checkout field.
+     * A present-but-empty field is an explicit missing value and must not
+     * silently fall back to an address phone that the customer just cleared.
+     */
+    public static function resolveCheckoutPhone(array $requestParams, $fallbackPhone)
+    {
+        if (array_key_exists('rutery_delivery_phone', $requestParams)) {
+            $submitted = isset($requestParams['rutery_delivery_phone'])
+                && is_scalar($requestParams['rutery_delivery_phone'])
+                ? trim((string) $requestParams['rutery_delivery_phone'])
+                : '';
+
+            return self::hasPhone($submitted, '') ? $submitted : '';
+        }
+
+        $fallback = is_scalar($fallbackPhone) ? trim((string) $fallbackPhone) : '';
+        return self::hasPhone($fallback, '') ? $fallback : '';
+    }
+
+    /**
      * Normalize a national phone using the selected PrestaShop Country object.
      * Explicit international numbers are preserved and unknown country codes
      * are never guessed.
