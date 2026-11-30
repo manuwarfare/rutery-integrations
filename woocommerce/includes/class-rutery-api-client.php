@@ -51,6 +51,20 @@ final class Rutery_WC_API_Client {
 	}
 
 	/**
+	 * Read the current delivery status from Rutery.
+	 *
+	 * @param int $rutery_order_id Rutery order ID.
+	 * @return array|WP_Error
+	 */
+	public function get_order_status( int $rutery_order_id ) {
+		if ( $rutery_order_id < 1 ) {
+			return new WP_Error( 'rutery_invalid_order_id', __( 'A valid Rutery order ID is required.', 'rutery-woocommerce' ) );
+		}
+
+		return $this->request( 'GET', '/orders/' . $rutery_order_id . '/status' );
+	}
+
+	/**
 	 * Cancel a delivery with a required reason.
 	 *
 	 * @param int    $rutery_order_id Rutery order ID.
