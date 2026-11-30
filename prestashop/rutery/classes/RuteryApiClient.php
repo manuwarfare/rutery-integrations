@@ -49,6 +49,19 @@ class RuteryApiClient
         return $this->request('GET', '/orders/' . $orderId . '/status');
     }
 
+    public function cancelOrder($orderId, $reason)
+    {
+        $orderId = (int) $orderId;
+        $reason = trim((string) $reason);
+        if ($orderId < 1 || $reason === '') {
+            throw new InvalidArgumentException('A Rutery order ID and cancellation reason are required.');
+        }
+
+        return $this->request('POST', '/orders/' . $orderId . '/cancel', array(
+            'motivo' => $reason,
+        ));
+    }
+
     public function createWebhookSubscription($targetUrl, array $events)
     {
         return $this->request('POST', '/webhook-subscriptions', array(
