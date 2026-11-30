@@ -104,7 +104,7 @@ Run:
 bash scripts/test-prestashop.sh
 ```
 
-This lints the module PHP files and runs dependency-free tests for phone normalization, webhook signatures and order/event mapping. The isolated helper checks have been executed in PHP 8.4 (9 phone cases, 6 HMAC cases and 15 mapping/isolation cases). The complete repository runner has not yet been executed against a local checkout, and these tests do not replace tests in an actual PrestaShop installation.
+This lints the module PHP files and runs dependency-free tests for phone normalization, webhook signatures, order/event mapping and state-based payment dispatch. Isolated PHP 8.4 checks passed for 9 phone cases, 6 HMAC cases, 15 mapping/isolation cases and 16 PrestaShop order-state dispatch cases. The complete repository runner has not yet been executed against a local checkout, and these tests do not replace tests in an actual PrestaShop installation.
 
 ## Manual acceptance checklist
 
