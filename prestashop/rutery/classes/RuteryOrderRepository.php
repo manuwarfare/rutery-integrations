@@ -219,20 +219,43 @@ class RuteryOrderRepository
         // Serialize concurrent webhook deliveries. Without a row lock, a late
         // order.on_way request could overwrite delivered after both requests
         // independently read the same previous state.
-        if (!$db->execute('START TRANSACTION')) {
+        if (!$db->execute('START TRANSACTION', false)) {
+            $databaseError = trim((string) $db->getMsgError());
+            PrestaShopLogger::addLog(
+                '[Rutery] Could not start the status update transaction for PrestaShop order #' . $orderId
+                . ($databaseError !== '' ? ': ' . $databaseError : '. Database returned false.'),
+                3
+            );
             return false;
         }
 
         try {
-            $current = $db->getRow(
-                'SELECT delivery_status FROM ' . bqSQL(_DB_PREFIX_ . 'rutery_order')
-                . ' WHERE id_order = ' . $orderId . ' FOR UPDATE'
-            );
+            // Db::getRow() appends LIMIT 1 after the supplied SQL. That
+            // produces invalid SQL when FOR UPDATE is already at the end:
+            // "... FOR UPDATE LIMIT 1". Use executeS() with the clauses in
+            // MySQL/MariaDB order, and bypass query caching for this locking read.
+            $rows = $db->executeS(self::buildStatusLockQuery($orderId), true, false);
 
-            if (!$current) {
-                $db->execute('COMMIT');
+            if (!is_array($rows)) {
+                $databaseError = trim((string) $db->getMsgError());
+                PrestaShopLogger::addLog(
+                    '[Rutery] Status lock query failed for PrestaShop order #' . $orderId
+                    . ($databaseError !== '' ? ': ' . $databaseError : '. Database returned false.'),
+                    3
+                );
+                throw new RuntimeException('PrestaShop could not read the current Rutery delivery status.');
+            }
+
+            if (empty($rows[0]) || !array_key_exists('delivery_status', $rows[0])) {
+                $db->execute('ROLLBACK', false);
+                PrestaShopLogger::addLog(
+                    '[Rutery] No local status row exists for PrestaShop order #' . $orderId . '.',
+                    3
+                );
                 return false;
             }
+
+            $current = $rows[0];
 
             $currentStatus = (string) $current['delivery_status'];
             if (self::canAdvance($currentStatus, $status)) {
@@ -253,15 +276,28 @@ class RuteryOrderRepository
                 }
             }
 
-            if (!$db->execute('COMMIT')) {
+            if (!$db->execute('COMMIT', false)) {
                 throw new RuntimeException('Could not commit the Rutery delivery status update.');
             }
 
             return true;
-        } catch (Exception $exception) {
-            $db->execute('ROLLBACK');
+        } catch (Throwable $exception) {
+            $db->execute('ROLLBACK', false);
             throw $exception;
         }
+    }
+
+    /**
+     * Build a locking read with LIMIT before FOR UPDATE.
+     *
+     * Do not pass this query to Db::getRow(), because that method appends
+     * another LIMIT clause after the locking clause.
+     */
+    public static function buildStatusLockQuery($orderId)
+    {
+        return 'SELECT delivery_status FROM `' . _DB_PREFIX_ . 'rutery_order`'
+            . ' WHERE id_order = ' . (int) $orderId
+            . ' LIMIT 1 FOR UPDATE';
     }
 
     public static function canAdvanceStatus($current, $incoming)

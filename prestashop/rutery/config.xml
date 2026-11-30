@@ -2,7 +2,7 @@
 <module>
     <name>rutery</name>
     <displayName><![CDATA[Rutery Delivery]]></displayName>
-    <version>0.1.8</version>
+    <version>0.1.9</version>
     <description><![CDATA[Native PrestaShop carrier integration with live Rutery quotes, order handoff and delivery tracking.]]></description>
     <author><![CDATA[Rutery]]></author>
     <tab>shipping_logistics</tab>

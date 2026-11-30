@@ -20,7 +20,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.8';
+        $this->version = '0.1.9';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -218,7 +218,7 @@ class Rutery extends CarrierModule
 
         $html = '<div class="panel">';
         $html .= '<h3><i class="icon-truck"></i> ' . $this->l('Rutery delivery integration') . '</h3>';
-        $html .= '<p class="help-block">' . $this->l('Module build: ') . '0.1.7</p>';
+        $html .= '<p class="help-block">'  . $this->l('Module build: ') . '0.1.9</p>';
         $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
         $carrierReady = false;
         if ($carrierId > 0) {

@@ -1,5 +1,14 @@
 # Rutery PrestaShop changelog
 
+## 0.1.9
+
+- Fix order-status persistence for manual refresh and signed webhooks on PrestaShop 9.1.4 by using a valid `LIMIT 1 FOR UPDATE` locking query.
+- Bypass PrestaShop's query cache for the locking read so the transaction always reads the current row state.
+- Keep row-level transaction locking and monotonic status transitions, preventing delayed webhooks from overwriting later delivery states.
+- Log the underlying database error when the locking query or transaction setup fails.
+- Add regression checks for the locking-query clause order and integer-safe order IDs.
+
+
 ## 0.1.8
 
 - Add a carrier-specific delivery contact field through `displayCarrierExtraContent`, rendered inside the Rutery carrier option rather than changing global customer address requirements.

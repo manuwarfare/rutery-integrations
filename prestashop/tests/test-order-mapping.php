@@ -1,5 +1,6 @@
 <?php
 define('_PS_VERSION_', 'test');
+define('_DB_PREFIX_', 'ps_');
 
 require_once dirname(__DIR__) . '/rutery/classes/RuteryOrderRepository.php';
 
@@ -10,6 +11,16 @@ function rutery_status_assert($condition, $message)
         exit(1);
     }
 }
+
+rutery_status_assert(
+    RuteryOrderRepository::buildStatusLockQuery(101)
+        === 'SELECT delivery_status FROM `ps_rutery_order` WHERE id_order = 101 LIMIT 1 FOR UPDATE',
+    'builds a valid uncached locking-read statement with LIMIT before FOR UPDATE'
+);
+rutery_status_assert(
+    strpos(RuteryOrderRepository::buildStatusLockQuery('101 FOR UPDATE'), 'id_order = 101 LIMIT 1 FOR UPDATE') !== false,
+    'casts locking-read order IDs to integers'
+);
 
 rutery_status_assert(RuteryOrderRepository::mapApiStatus('ENTREGADA') === 'delivered', 'maps delivered API status');
 rutery_status_assert(RuteryOrderRepository::mapApiStatus('CANCELADA') === 'cancelled', 'maps cancelled API status');
@@ -65,4 +76,4 @@ rutery_status_assert(
 );
 
 
-echo "PASS: 19 PrestaShop delivery status and store-isolation checks" . PHP_EOL;
+echo "PASS: 21 PrestaShop delivery status, locking-query and store-isolation checks" . PHP_EOL;
