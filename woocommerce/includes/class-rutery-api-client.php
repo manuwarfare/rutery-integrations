@@ -10,9 +10,9 @@ final class Rutery_WC_API_Client {
 	private int $timeout;
 
 	public function __construct( ?string $base_url = null, ?string $api_key = null ) {
-		$options          = get_option( 'woocommerce_rutery_delivery_settings', array() );
-		$this->base_url   = untrailingslashit( $base_url ?? ( $options['api_url'] ?? 'https://rutery.com/api/v1' ) );
-		$this->api_key    = $api_key ?? ( $options['api_key'] ?? '' );
+		$options          = array();
+		$this->base_url   = untrailingslashit( $base_url ?? ( get_option( 'woocommerce_rutery_api_url', 'https://rutery.com/api/v1' ) ) );
+		$this->api_key    = $api_key ?? ( get_option( 'woocommerce_rutery_api_key', '' ) );
 		$this->timeout    = 12;
 	}
 
