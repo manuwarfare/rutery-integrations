@@ -14,7 +14,11 @@ class RuteryPhoneNormalizer
      */
     public static function hasPhone($phone, $phoneMobile)
     {
-        return trim((string) $phone) !== '' || trim((string) $phoneMobile) !== '';
+        $phone = trim((string) $phone);
+        $phoneMobile = trim((string) $phoneMobile);
+
+        return ($phone !== '' && preg_match('/\\d/', $phone) === 1)
+            || ($phoneMobile !== '' && preg_match('/\\d/', $phoneMobile) === 1);
     }
 
     /**
