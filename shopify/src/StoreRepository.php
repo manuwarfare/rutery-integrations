@@ -28,12 +28,23 @@ final class StoreRepository
                 Security::hashToken($ruteryToken), SecretBox::encrypt($ruteryToken),
             ]);
         } else {
-            $stmt = $this->db->prepare(
-                'UPDATE shopify_stores SET shop_gid = ?, access_token_encrypted = ?, scopes = ?,
-                 active = 1, carrier_service_gid = NULL, uninstalled_at = NULL,
-                 installed_at = NOW(), updated_at = NOW() WHERE shop_domain = ?'
-            );
-            $stmt->execute([$shopGid, SecretBox::encrypt($accessToken), $scopes, $shop]);
+            $encryptedToken = SecretBox::encrypt($accessToken);
+            if ((int) ($existing['active'] ?? 0) === 1) {
+                // Reauthorization must not create a second carrier service while the
+                // existing app installation and its carrier service are still active.
+                $stmt = $this->db->prepare(
+                    'UPDATE shopify_stores SET shop_gid = ?, access_token_encrypted = ?, scopes = ?,
+                     active = 1, uninstalled_at = NULL, updated_at = NOW() WHERE shop_domain = ?'
+                );
+            } else {
+                // A true reinstall after app/uninstalled needs a fresh carrier service.
+                $stmt = $this->db->prepare(
+                    'UPDATE shopify_stores SET shop_gid = ?, access_token_encrypted = ?, scopes = ?,
+                     active = 1, carrier_service_gid = NULL, uninstalled_at = NULL,
+                     installed_at = NOW(), updated_at = NOW() WHERE shop_domain = ?'
+                );
+            }
+            $stmt->execute([$shopGid, $encryptedToken, $scopes, $shop]);
         }
         return $this->findByDomain($shop) ?? throw new \RuntimeException('Store could not be loaded after OAuth.');
     }
