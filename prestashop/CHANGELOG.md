@@ -1,8 +1,17 @@
 # Rutery PrestaShop changelog
 
+## 0.1.8
+
+- Add a carrier-specific delivery contact field through `displayCarrierExtraContent`, rendered inside the Rutery carrier option rather than changing global customer address requirements.
+- Prefill the field from the delivery/invoice address when available; make it browser-required only while Rutery Delivery is selected.
+- Validate the submitted field through `actionValidateStepComplete` and use the actual `request_params` received by PrestaShop, instead of validating only address records.
+- Persist the validated phone against the cart, transfer it to the order record at order creation, and reuse it when a bank-transfer order is later marked paid.
+- Add an automatic 0.1.8 upgrade script for the new hooks and database schema, without requiring module uninstall or manual address-field configuration.
+- Add regression checks for submitted, empty, absent and invalid carrier-specific phone values.
+
 ## 0.1.7
 
-- Require a customer contact phone in the delivery or invoice address before the native checkout can complete with Rutery Delivery, using PrestaShop's carrier-scoped `actionValidateStepComplete` hook.
+- Attempt to require a customer contact phone in the delivery or invoice address before the native checkout can complete with Rutery Delivery, using PrestaShop's carrier-scoped `actionValidateStepComplete` hook.
 - Auto-register the checkout validation hook for existing installations when the module configuration page is opened after update.
 - Make the administrator retry action return an explicit success, failure or not-eligible result on the order panel.
 - Propagate handoff success/failure through the retry path and check local order-link persistence after the Rutery API creates a delivery.
