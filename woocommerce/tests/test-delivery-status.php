@@ -21,10 +21,16 @@ function current_time( string $type ): string {
 final class WC_Order {
 	private array $meta = array();
 	private string $status;
+	private string $payment_method;
 	public array $notes = array();
 
-	public function __construct( string $status = 'processing' ) {
-		$this->status = $status;
+	public function __construct( string $status = 'processing', string $payment_method = 'bacs' ) {
+		$this->status         = $status;
+		$this->payment_method = $payment_method;
+	}
+
+	public function get_payment_method(): string {
+		return $this->payment_method;
 	}
 
 	public function get_meta( string $key, bool $single = true ) {
@@ -116,6 +122,27 @@ Rutery_WC_Delivery_Status::apply_to_order(
 );
 rutery_status_assert( 'completed' === $completed_early->get_status(), 'intermediate Rutery events do not downgrade an already completed WooCommerce order' );
 
+$cod_order = new WC_Order( 'processing', 'cod' );
+Rutery_WC_Delivery_Status::apply_to_order(
+	$cod_order,
+	Rutery_WC_Delivery_Status::from_event( 'order.delivered' ),
+	'webhook'
+);
+rutery_status_assert( 'processing' === $cod_order->get_status(), 'a delivered Cash on Delivery order stays Processing until payment collection is confirmed' );
+rutery_status_assert( 'delivered' === $cod_order->meta_value( '_rutery_delivery_status' ), 'Cash on Delivery order stores the separate delivered logistics state' );
+rutery_status_assert(
+	count( array_filter( $cod_order->notes, static fn ( $note ) => false !== strpos( $note, 'payment remains pending' ) ) ) > 0,
+	'Cash on Delivery order note reminds the merchant to confirm collection before completing the order'
+);
+
+$prepaid_order = new WC_Order( 'processing', 'stripe' );
+Rutery_WC_Delivery_Status::apply_to_order(
+	$prepaid_order,
+	Rutery_WC_Delivery_Status::from_event( 'order.delivered' ),
+	'webhook'
+);
+rutery_status_assert( 'completed' === $prepaid_order->get_status(), 'a previously paid order becomes Completed when Rutery confirms delivery' );
+
 $order = new WC_Order( 'processing' );
 $applied = Rutery_WC_Delivery_Status::apply_to_order(
 	$order,
@@ -144,4 +171,4 @@ Rutery_WC_Delivery_Status::apply_to_order(
 rutery_status_assert( 'cancelled' === $cancelled->get_status(), 'maps cancellation to WooCommerce cancelled' );
 rutery_status_assert( 'yes' === $cancelled->meta_value( '_rutery_cancel_requested' ), 'prevents cancellation echo back to Rutery' );
 
-echo "PASS: 19 Rutery delivery status checks\n";
+echo "PASS: 23 Rutery delivery status checks\n";
