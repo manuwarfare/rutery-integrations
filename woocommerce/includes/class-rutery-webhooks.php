@@ -43,7 +43,7 @@ final class Rutery_WC_Webhooks {
 			return false;
 		}
 
-		$signed_content = "v1\\n" . $timestamp . "\\n" . $webhook_id . "\\n" . $raw_body;
+		$signed_content = "v1\n" . $timestamp . "\\n" . $webhook_id . "\\n" . $raw_body;
 		$expected       = 'sha256=' . hash_hmac( 'sha256', $signed_content, $secret );
 		return hash_equals( $expected, $signature );
 	}
