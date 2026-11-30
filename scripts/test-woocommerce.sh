@@ -31,7 +31,7 @@ if grep -R -n --include='*.php' "'rutery-woocommerce'" "$PLUGIN_DIR"; then
   exit 1
 fi
 
-if grep -R -nE --include='*.php' "__[[:space:]]*\\([[:space:]]*\\$|esc_html__[[:space:]]*\\([[:space:]]*\\$|esc_attr__[[:space:]]*\\([[:space:]]*\\$" "$PLUGIN_DIR"; then
+if grep -R -nE --include='*.php' "__[[:space:]]*\([[:space:]]*\$|esc_html__[[:space:]]*\([[:space:]]*\$|esc_attr__[[:space:]]*\([[:space:]]*\$" "$PLUGIN_DIR"; then
   echo "Dynamic translation string found. Use a literal string." >&2
   exit 1
 fi
