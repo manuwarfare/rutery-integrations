@@ -1,0 +1,61 @@
+<?php
+/**
+ * Country-aware customer phone normalization for Rutery.
+ */
+if (!defined('_PS_VERSION_')) {
+    exit;
+}
+
+class RuteryPhoneNormalizer
+{
+    /**
+     * Normalize a national phone using the selected PrestaShop Country object.
+     * Explicit international numbers are preserved and unknown country codes
+     * are never guessed.
+     */
+    public static function normalize($phone, $country)
+    {
+        $raw = trim((string) $phone);
+        if ($raw === '') {
+            return '';
+        }
+
+        $digits = preg_replace('/\D+/', '', $raw);
+        if (!is_string($digits) || $digits === '') {
+            return '';
+        }
+
+        if (strpos($raw, '+') === 0) {
+            return '+' . $digits;
+        }
+
+        if (strpos($digits, '00') === 0) {
+            $international = substr($digits, 2);
+            return $international === '' ? '' : '+' . $international;
+        }
+
+        if (!is_object($country) || !Validate::isLoadedObject($country)) {
+            return $digits;
+        }
+
+        $callingCode = preg_replace('/\D+/', '', (string) $country->call_prefix);
+        if ($callingCode === '') {
+            return $digits;
+        }
+
+        if (strpos($digits, $callingCode) === 0 && strlen($digits) > strlen($callingCode)) {
+            return '+' . $digits;
+        }
+
+        $isoCode = strtoupper((string) $country->iso_code);
+        if (
+            isset($digits[0])
+            && $digits[0] === '0'
+            && !in_array($isoCode, array('IT', 'SM', 'VA'), true)
+        ) {
+            $digits = substr($digits, 1);
+        }
+
+        return $digits === '' ? '' : '+' . $callingCode . $digits;
+    }
+}
