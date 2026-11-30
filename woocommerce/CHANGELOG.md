@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 - Unreleased
+
+- Normalize the delivery phone using the country attached to the selected shipping or billing phone, sending an explicit international number to Rutery.
+- Map Rutery webhook/API delivery states into an explicit WooCommerce order status and an admin-visible Rutery delivery status.
+- Add a protected manual status refresh using Rutery's read-only order-status endpoint for recovery when a webhook was missed.
+- Prevent delayed/out-of-order webhook deliveries from downgrading a delivered or cancelled order.
+- Add dependency-free phone normalization and delivery-status regression tests.
+
 ## 0.1.0 - Unreleased
 
 - Initial development foundation.
