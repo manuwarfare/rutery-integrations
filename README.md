@@ -9,7 +9,7 @@ All platform plugins and connectors live in this repository, each isolated in it
 | Platform | Directory | Status |
 | --- | --- | --- |
 | WooCommerce | `woocommerce/` | Merged development baseline; live store flow verified; release certification continues |
-| PrestaShop | `prestashop/` | Development module ZIP: `dist/rutery-prestashop-0.1.0.zip`; live platform validation pending |
+| PrestaShop | `prestashop/` | Development module ZIP: `dist/rutery-prestashop-0.1.1.zip`; PrestaShop 9.1.4 live validation pending |
 | Shopify | `shopify/` | Planned |
 
 ## WooCommerce test package
@@ -34,9 +34,9 @@ The package is generated under `dist/`. Live WordPress installation, classic che
 
 ## PrestaShop development
 
-A PrestaShop-installable development ZIP is available at [`dist/rutery-prestashop-0.1.0.zip`](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.0.zip) on the PrestaShop development branch. Upload it through **Modules → Module Manager → Upload a module**. See [the PrestaShop integration README](prestashop/README.md) for configuration, behavior and acceptance checks.
+A PrestaShop-installable development ZIP is available at [`dist/rutery-prestashop-0.1.1.zip`](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.1.zip) on the PrestaShop development branch. Upload it through **Modules → Module Manager → Upload a module**. See [the PrestaShop integration README](prestashop/README.md) for configuration, behavior and acceptance checks.
 
-Target compatibility: PrestaShop 8.2.x and 9.2.x with PHP 8.1+. These are development targets, not yet certified against live stores.
+Declared compatibility metadata: PrestaShop 8.2.0 through 9.x with PHP 8.1+. Current live acceptance target: PrestaShop 9.1.4. This is not yet certified against live stores. Version 0.1.1 adds an in-module create/repair action for the native Rutery carrier.
 
 Run its local PHP lint and dependency-free regression checks:
 
