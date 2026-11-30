@@ -7,7 +7,7 @@
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
  * WC requires at least: 8.0
- * Text Domain: rutery-woocommerce
+ * Text Domain: rutery-delivery-for-woocommerce
  * Domain Path: /languages
  * License: GPL-2.0-or-later
  */
