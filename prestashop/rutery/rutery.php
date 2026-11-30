@@ -9,6 +9,7 @@ if (!defined('_PS_VERSION_')) {
 require_once __DIR__ . '/classes/RuteryApiClient.php';
 require_once __DIR__ . '/classes/RuteryPhoneNormalizer.php';
 require_once __DIR__ . '/classes/RuteryOrderRepository.php';
+require_once __DIR__ . '/classes/RuteryWebhookSecurity.php';
 
 class Rutery extends CarrierModule
 {
