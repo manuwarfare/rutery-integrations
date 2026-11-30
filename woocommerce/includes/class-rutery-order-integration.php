@@ -38,11 +38,7 @@ final class Rutery_WC_Order_Integration {
 			$payload['notas'] = $notes;
 		}
 
-		$settings = get_option( 'woocommerce_rutery_settings', array() );
-		$client   = new Rutery_WC_API_Client(
-			isset( $settings['api_url'] ) ? (string) $settings['api_url'] : null,
-			isset( $settings['api_key'] ) ? (string) $settings['api_key'] : null
-		);
+		$client = new Rutery_WC_API_Client();
 		$result = $client->create_order( $payload );
 
 		if ( is_wp_error( $result ) || empty( $result['orden']['id'] ) ) {
