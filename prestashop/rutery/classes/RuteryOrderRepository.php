@@ -39,7 +39,82 @@ class RuteryOrderRepository
             PRIMARY KEY (webhook_id)
         ) ENGINE=' . _MYSQL_ENGINE_ . ' DEFAULT CHARSET=utf8mb4';
 
-        return Db::getInstance()->execute($sqlOrders) && Db::getInstance()->execute($sqlWebhooks);
+        $cartContacts = 'CREATE TABLE IF NOT EXISTS ' . bqSQL(_DB_PREFIX_ . 'rutery_cart_contact') . ' (
+            id_cart INT UNSIGNED NOT NULL,
+            delivery_phone VARCHAR(64) NOT NULL,
+            date_upd DATETIME NOT NULL,
+            PRIMARY KEY (id_cart),
+            KEY idx_date_upd (date_upd)
+        ) ENGINE=' . _MYSQL_ENGINE_ . ' DEFAULT CHARSET=utf8mb4';
+
+        $db = Db::getInstance();
+        if (!$db->execute($sqlOrders) || !$db->execute($sqlWebhooks)) {
+            return false;
+        }
+
+        // Upgrade existing installations without rebuilding or deleting order data.
+        $phoneColumn = $db->getRow(
+            'SHOW COLUMNS FROM ' . bqSQL($orders) . ' LIKE "delivery_phone"'
+        );
+        if (!$phoneColumn && !$db->execute(
+            'ALTER TABLE ' . bqSQL($orders) . ' ADD delivery_phone VARCHAR(64) DEFAULT NULL AFTER codigo_externo'
+        )) {
+            return false;
+        }
+
+        return $db->execute($cartContacts);
+    }
+
+    public static function saveCartContactPhone($cartId, $phone)
+    {
+        $cartId = (int) $cartId;
+        $phone = trim((string) $phone);
+        if ($cartId < 1 || $phone === '') {
+            return false;
+        }
+
+        $table = bqSQL(_DB_PREFIX_ . 'rutery_cart_contact');
+        $now = date('Y-m-d H:i:s');
+
+        // Abandoned checkout contact data is temporary and expires after 30 days.
+        Db::getInstance()->execute(
+            'DELETE FROM ' . $table . ' WHERE date_upd < DATE_SUB(NOW(), INTERVAL 30 DAY)'
+        );
+
+        return Db::getInstance()->execute(
+            'INSERT INTO ' . $table . ' (id_cart, delivery_phone, date_upd)
+             VALUES (' . $cartId . ', "' . pSQL($phone) . '", "' . pSQL($now) . '")
+             ON DUPLICATE KEY UPDATE
+                delivery_phone = VALUES(delivery_phone),
+                date_upd = VALUES(date_upd)'
+        );
+    }
+
+    public static function getCartContactPhone($cartId)
+    {
+        $value = Db::getInstance()->getValue(
+            'SELECT delivery_phone FROM ' . bqSQL(_DB_PREFIX_ . 'rutery_cart_contact')
+            . ' WHERE id_cart = ' . (int) $cartId
+        );
+
+        return is_string($value) ? $value : '';
+    }
+
+    public static function deleteCartContactPhone($cartId)
+    {
+        return Db::getInstance()->delete(
+            'rutery_cart_contact',
+            'id_cart = ' . (int) $cartId
+        );
+    }
+
+    public static function saveDeliveryPhone($orderId, $phone)
+    {
+        return Db::getInstance()->update(
+            'rutery_order',
+            array('delivery_phone' => pSQL(trim((string) $phone)), 'date_upd' => date('Y-m-d H:i:s')),
+            'id_order = ' . (int) $orderId
+        );
     }
 
     public static function createPending($orderId, $externalCode)
