@@ -961,7 +961,7 @@ class Rutery extends CarrierModule
             || !$this->isRuteryOrder($order)
             || !$this->canDispatchCurrentOrder($order)
         ) {
-            $this->context->controller->errors[] = $this->l('This order is not eligible for a Rutery delivery retry. Confirm payment first, unless its payment module is explicitly allowed to dispatch before payment.');
+            $this->context->controller->errors[] = $this->l('This order is not eligible for a Rutery delivery retry. Its current PrestaShop order state must be marked paid, or be the native Cash on Delivery validation state.');
             return;
         }
 
