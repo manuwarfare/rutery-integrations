@@ -3,7 +3,7 @@ Contributors: rutery
 Tags: woocommerce, delivery, shipping, rutery, courier
 Requires at least: 6.5
 Requires PHP: 8.1
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ The plugin uses WooCommerce's native server-side shipping-method API, which is l
 No. The connector uses the Rutery API and WordPress/WooCommerce facilities.
 
 == Changelog ==
+
+= 0.1.2 =
+* Keep WooCommerce Cash on Delivery orders in Processing after delivery until the store confirms payment collection, while showing Rutery's separate delivered status.
 
 = 0.1.1 =
 * Normalize customer phone numbers using the selected WooCommerce shipping or billing country.
