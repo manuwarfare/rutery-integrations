@@ -127,4 +127,4 @@ Rutery_WC_Delivery_Status::apply_to_order(
 rutery_status_assert( 'cancelled' === $cancelled->get_status(), 'maps cancellation to WooCommerce cancelled' );
 rutery_status_assert( 'yes' === $cancelled->meta_value( '_rutery_cancel_requested' ), 'prevents cancellation echo back to Rutery' );
 
-echo "PASS: 13 Rutery delivery status checks\n";
+echo "PASS: 16 Rutery delivery status checks\n";
