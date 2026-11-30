@@ -30,6 +30,12 @@ This directory contains the native WooCommerce plugin. It connects a store to th
 
 Do not interpret the current implementation list as production readiness.
 
+## Download the installable package
+
+A ready-to-install ZIP is committed at [dist/rutery-woocommerce-0.1.0.zip](https://github.com/manuwarfare/rutery-integrations/blob/feat/woocommerce-foundation/dist/rutery-woocommerce-0.1.0.zip). Download the ZIP from that file page, then install it through WordPress Admin → Plugins → Add New Plugin → Upload Plugin.
+
+The archive contains one top-level `rutery-woocommerce/` plugin folder, the plugin entry point, all runtime classes, the WordPress `readme.txt`, and the GPL license. Development tests and repository-only documentation are excluded.
+
 ## Local validation and package build
 
 From the repository root:
