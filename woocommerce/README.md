@@ -21,7 +21,7 @@ This directory contains the native WooCommerce plugin. It connects a store to th
 
 ## Not complete yet
 
-- Checkout Blocks compatibility has not been implemented or verified. The plugin currently declares it incompatible; do not enable this plugin on a Blocks-only checkout expecting Rutery rates.
+- The shipping method uses WooCommerce's native server-side shipping-method API, which the official WooCommerce Blocks documentation lists as supported without extra block-specific code. The plugin declares Cart/Checkout Blocks compatibility on that basis; a real Blocks checkout test is still pending before production release.
 - Real-store integration tests have not been run.
 - Automated PHP/WooCommerce test suite and package installation checks are pending.
 - Administrative retry controls, full error diagnostics and operational support documentation are pending.
