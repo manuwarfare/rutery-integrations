@@ -30,21 +30,21 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 			),
 			array(
 				'title'    => __( 'API URL', 'rutery-woocommerce' ),
-				'id'       => 'woocommerce_rutery_settings[api_url]',
+				'id'       => 'woocommerce_rutery_api_url',
 				'type'     => 'text',
 				'default'  => 'https://rutery.com/api/v1',
 				'desc_tip' => __( 'Use the official Rutery API base URL. HTTPS is required.', 'rutery-woocommerce' ),
 			),
 			array(
 				'title'    => __( 'API key', 'rutery-woocommerce' ),
-				'id'       => 'woocommerce_rutery_settings[api_key]',
+				'id'       => 'woocommerce_rutery_api_key',
 				'type'     => 'password',
 				'default'  => '',
 				'desc_tip' => __( 'The API key belonging to this Rutery merchant account.', 'rutery-woocommerce' ),
 			),
 			array(
 				'title'    => __( 'Webhook secret', 'rutery-woocommerce' ),
-				'id'       => 'woocommerce_rutery_settings[webhook_secret]',
+				'id'       => 'woocommerce_rutery_webhook_secret',
 				'type'     => 'password',
 				'default'  => '',
 				'desc_tip' => __( 'Copy the merchant-specific secret from Commerce Portal → Profile → Webhook secret.', 'rutery-woocommerce' ),
@@ -79,11 +79,7 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		}
 		check_admin_referer( 'rutery_wc_test_connection' );
 
-		$settings = get_option( 'woocommerce_rutery_settings', array() );
-		$client   = new Rutery_WC_API_Client(
-			isset( $settings['api_url'] ) ? (string) $settings['api_url'] : null,
-			isset( $settings['api_key'] ) ? (string) $settings['api_key'] : null
-		);
+		$client = new Rutery_WC_API_Client();
 		$result = $client->test_connection();
 
 		wp_safe_redirect(
