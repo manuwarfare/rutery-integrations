@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 - Unreleased
+
+- Keep WooCommerce's built-in Cash on Delivery orders in Processing after Rutery reports delivery. The separate Rutery delivery state becomes Delivered, with an order note reminding the merchant to confirm payment collection before marking the WooCommerce order Completed.
+- Keep previously paid orders eligible to move to Completed after delivery.
+- Add regression tests for COD and prepaid delivery completion behavior.
+
 ## 0.1.1 - Unreleased
 
 - Normalize the delivery phone using the country attached to the selected shipping or billing phone, sending an explicit international number to Rutery.
