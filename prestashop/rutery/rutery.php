@@ -74,6 +74,7 @@ class Rutery extends CarrierModule
 
     public function uninstall()
     {
+        $this->disconnectWebhookOnUninstall();
         $this->deactivateCarrier();
 
         $keys = array(
@@ -283,9 +284,12 @@ class Rutery extends CarrierModule
         $carrier->shipping_external = 1;
         $carrier->external_module_name = $this->name;
         $carrier->is_module = 1;
-        $carrier->need_range = 0;
+        // PrestaShop 9.2 only includes carrier modules with need_range=1 in
+        // the checkout carrier candidate list. A broad technical weight range
+        // is installed below; Rutery still returns the actual shipping price.
+        $carrier->need_range = 1;
         $carrier->range_behavior = 0;
-        $carrier->shipping_method = 0;
+        $carrier->shipping_method = Carrier::SHIPPING_METHOD_WEIGHT;
         $carrier->max_width = 0;
         $carrier->max_height = 0;
         $carrier->max_depth = 0;
@@ -294,6 +298,17 @@ class Rutery extends CarrierModule
         $carrier->url = 'https://rutery.com/rastrear/@';
 
         if (!$carrier->add()) {
+            return false;
+        }
+
+        $weightRange = new RangeWeight();
+        $weightRange->id_carrier = (int) $carrier->id;
+        $weightRange->delimiter1 = 0;
+        $weightRange->delimiter2 = 999999999;
+        if (!$weightRange->add()) {
+            $carrier->deleted = 1;
+            $carrier->active = 0;
+            $carrier->save();
             return false;
         }
 
@@ -314,6 +329,23 @@ class Rutery extends CarrierModule
         $this->id_carrier = (int) $carrier->id;
 
         return true;
+    }
+
+    private function disconnectWebhookOnUninstall()
+    {
+        $subscriptionId = (int) Configuration::get('RUTERY_WEBHOOK_SUBSCRIPTION_ID');
+        if ($subscriptionId < 1 || (string) Configuration::get('RUTERY_API_KEY') === '') {
+            return;
+        }
+
+        try {
+            (new RuteryApiClient())->deleteWebhookSubscription($subscriptionId);
+        } catch (Exception $exception) {
+            PrestaShopLogger::addLog(
+                '[Rutery] Could not remove remote webhook subscription during module uninstall: ' . $exception->getMessage(),
+                2
+            );
+        }
     }
 
     private function deactivateCarrier()
