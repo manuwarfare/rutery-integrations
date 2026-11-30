@@ -48,6 +48,17 @@ final class Rutery_WC_Webhooks {
 		return hash_equals( $expected, $signature );
 	}
 
+	/**
+	 * Accept only event identifiers defined by Rutery's public webhook contract.
+	 */
+	public static function is_supported_event( string $event_name ): bool {
+		return in_array(
+			$event_name,
+			array( 'order.created', 'order.assigned', 'order.at_pickup', 'order.on_way', 'order.delivered', 'order.cancelled' ),
+			true
+		);
+	}
+
 	public static function receive( WP_REST_Request $request ): WP_REST_Response {
 		$secret    = (string) get_option( 'woocommerce_rutery_webhook_secret', '' );
 		$signature = (string) $request->get_header( 'x-signature-256' );
@@ -104,7 +115,7 @@ final class Rutery_WC_Webhooks {
 		// Rutery event identifiers intentionally contain dots. sanitize_key()
 		// strips those dots and would prevent every status transition from matching.
 		$event_name = (string) $event['evento'];
-		if ( ! in_array( $event_name, array( 'order.created', 'order.assigned', 'order.at_pickup', 'order.on_way', 'order.delivered', 'order.cancelled' ), true ) ) {
+		if ( ! self::is_supported_event( $event_name ) ) {
 			update_option( $dedupe_key, array( 'state' => 'done', 'processed_at' => time() ), false );
 			return new WP_REST_Response( array( 'ok' => true, 'ignored' => true ), 200 );
 		}
