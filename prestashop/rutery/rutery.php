@@ -247,7 +247,7 @@ class Rutery extends CarrierModule
         $html .= '<label>' . $this->l('Payment modules allowed to create Rutery deliveries before payment confirmation') . '</label>';
         $html .= '<input class="form-control" type="text" name="RUTERY_UNPAID_PAYMENT_MODULES" value="'
             . htmlspecialchars((string) $unpaidModules, ENT_QUOTES, 'UTF-8') . '">';
-        $html .= '<p class="help-block">' . $this->l('Comma-separated technical module names. Default: ps_cashondelivery. Bank transfer and cheque remain pending until the administrator moves the order to a paid status.') . '</p>';
+        $html .= '<p class="help-block">' . $this->l('Comma-separated technical module names. Default: ps_cashondelivery. Only listed gateways may dispatch before payment; all other gateways wait until the administrator moves the order to a paid status.') . '</p>';
         $html .= '</div><button class="btn btn-primary" type="submit" name="submitRuterySettings">'
             . $this->l('Save settings') . '</button>';
         $html .= '</form><hr>';
