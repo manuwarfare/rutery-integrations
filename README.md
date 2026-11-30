@@ -8,13 +8,13 @@ All platform plugins and connectors live in this repository, each isolated in it
 
 | Platform | Directory | Status |
 | --- | --- | --- |
-| WooCommerce | `woocommerce/` | Development package available: `dist/rutery-woocommerce-0.1.2.zip`; live platform validation pending |
+| WooCommerce | `woocommerce/` | WordPress.org review-fix build: `dist/rutery-delivery-for-woocommerce-0.1.3.zip`; validation pending |
 | PrestaShop | `prestashop/` | Planned |
 | Shopify | `shopify/` | Planned |
 
 ## WooCommerce test package
 
-A WordPress-installable ZIP is available at [`dist/rutery-woocommerce-0.1.2.zip`](https://github.com/manuwarfare/rutery-integrations/blob/feat/woocommerce-foundation/dist/rutery-woocommerce-0.1.2.zip) on the WooCommerce development branch. Download it and upload it in WordPress Admin → Plugins → Add New Plugin → Upload Plugin. This is a test build, not a production-certified release.
+A WordPress-installable ZIP is available at [`dist/rutery-delivery-for-woocommerce-0.1.3.zip`](https://github.com/manuwarfare/rutery-integrations/blob/fix/wordpress-org-plugin-check/dist/rutery-delivery-for-woocommerce-0.1.3.zip) on the WordPress.org review-fix branch. Download it and upload it in WordPress Admin → Plugins → Add New Plugin → Upload Plugin. This is a test build, not a production-certified release.
 
 ## Local development checks
 
