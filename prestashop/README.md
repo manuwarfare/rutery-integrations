@@ -44,9 +44,9 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 1. Download the [Rutery PrestaShop 0.1.4 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.4.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
 2. In the PrestaShop Back Office, open **Modules → Module Manager → Upload a module**.
-3. Upload `rutery-prestashop-0.1.4.zip` and install **Rutery Delivery**. For an existing 0.1.0 installation, use the module repair button described below after updating its files/package.
-4. Open the module's configuration page.
-5. Set the Rutery API URL, the merchant API key and the merchant webhook secret.
+3. Upload `rutery-prestashop-0.1.4.zip` and install **Rutery Delivery**. For an existing installation, upload the new ZIP as an update; do not uninstall just to update the module.
+4. Open the module's configuration page once after updating. Version 0.1.4 registers the new `actionOrderStatusPostUpdate` payment-confirmation hook for existing installations automatically.
+5. Set or verify the Rutery API URL, the merchant API key and the merchant webhook secret.
 6. Use **Test Rutery connection**.
 7. Use **Register / refresh webhooks**. The store must be publicly accessible over HTTPS.
 8. In the module configuration, check the Rutery carrier status. If it says missing or inactive, click **Create / repair Rutery carrier** and confirm the success message and carrier ID.
