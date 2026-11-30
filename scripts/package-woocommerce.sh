@@ -21,6 +21,7 @@ trap 'rm -rf "$STAGING_DIR"' EXIT
 
 cp -R "$PLUGIN_DIR" "$STAGING_DIR/rutery-woocommerce"
 rm -rf "$STAGING_DIR/rutery-woocommerce/tests"
+rm -f "$STAGING_DIR/rutery-woocommerce/README.md" "$STAGING_DIR/rutery-woocommerce/CHANGELOG.md"
 cp "$ROOT_DIR/LICENSE" "$STAGING_DIR/rutery-woocommerce/LICENSE"
 
 OUTPUT="$DIST_DIR/rutery-woocommerce-$VERSION.zip"
