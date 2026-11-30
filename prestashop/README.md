@@ -131,4 +131,4 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - Full multi-shop certification.
 - Verification of tax-inclusive/tax-exclusive shipping configuration in real stores.
 
-The development ZIP is a test build, not a production release. The 0.1.1 package will be rebuilt from the versioned module source and validated before it is used for another live test.
+The 0.1.1 development ZIP contains 16 runtime/configuration/template files under the required top-level `rutery/` folder. Its central directory, local headers, file sizes and CRC32 values were re-read and validated. It is a development test build, not a production release. The PHP lint runner and live PrestaShop 9.1.4 installation acceptance are still pending.
