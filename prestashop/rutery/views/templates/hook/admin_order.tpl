@@ -21,6 +21,14 @@
             {$rutery_last_error|escape:'htmlall':'UTF-8'}
         </div>
     {/if}
+    {if $rutery_can_retry}
+        <form method="post" action="{$rutery_refresh_action|escape:'htmlall':'UTF-8'}" class="mb-2">
+            <input type="hidden" name="id_order" value="{$rutery_order_id_local|intval}">
+            <button class="btn btn-warning" type="submit" name="submitRuteryRetryOrder">
+                <i class="icon-repeat"></i> {l s='Retry Rutery delivery creation' mod='rutery'}
+            </button>
+        </form>
+    {/if}
     <form method="post" action="{$rutery_refresh_action|escape:'htmlall':'UTF-8'}">
         <input type="hidden" name="id_order" value="{$rutery_order_id_local|intval}">
         <button class="btn btn-default" type="submit" name="submitRuteryRefreshOrderStatus">
