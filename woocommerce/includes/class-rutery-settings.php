@@ -11,12 +11,7 @@ final class Rutery_WC_Settings extends WC_Settings_Page {
 		parent::__construct();
 	}
 
-	public static function init(): void {
-		add_filter( 'woocommerce_get_settings_pages', static function ( array $pages ): array {
-			$pages[] = new self();
-			return $pages;
-		} );
-
+	public static function register_admin_actions(): void {
 		add_action( 'admin_post_rutery_wc_test_connection', array( __CLASS__, 'test_connection' ) );
 		add_action( 'admin_post_rutery_wc_register_webhook', array( __CLASS__, 'register_webhook' ) );
 		add_action( 'admin_post_rutery_wc_delete_webhook', array( __CLASS__, 'delete_webhook' ) );
