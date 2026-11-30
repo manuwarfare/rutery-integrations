@@ -96,6 +96,10 @@ class Rutery extends CarrierModule
     {
         $output = '';
 
+        if (Tools::isSubmit('submitRuteryRetryOrder')) {
+            $this->retryDelivery((int) Tools::getValue('id_order'));
+        }
+
         if (Tools::isSubmit('submitRuteryRefreshOrderStatus')) {
             $this->refreshOrderStatus((int) Tools::getValue('id_order'));
         }
@@ -432,7 +436,7 @@ class Rutery extends CarrierModule
         }
 
         $order = $params['order'];
-        if ((int) $order->id_carrier !== (int) Configuration::get('RUTERY_CARRIER_ID')) {
+        if (!$this->isRuteryOrder($order)) {
             return;
         }
 
@@ -450,6 +454,23 @@ class Rutery extends CarrierModule
             return;
         }
 
+        $this->createRuteryDelivery($order, $externalCode);
+    }
+
+    private function isRuteryOrder(Order $order)
+    {
+        $carrier = new Carrier((int) $order->id_carrier);
+        $carrierReference = Validate::isLoadedObject($carrier) ? (int) $carrier->id_reference : 0;
+        $configuredReference = (int) Configuration::get('RUTERY_CARRIER_REFERENCE');
+
+        return (
+            (int) $order->id_carrier === (int) Configuration::get('RUTERY_CARRIER_ID')
+            || ($configuredReference > 0 && $carrierReference === $configuredReference)
+        );
+    }
+
+    private function createRuteryDelivery(Order $order, $externalCode)
+    {
         try {
             $payload = $this->buildOrderPayload($order, $externalCode);
             $response = (new RuteryApiClient())->createOrder($payload);
@@ -463,6 +484,33 @@ class Rutery extends CarrierModule
             RuteryOrderRepository::saveError((int) $order->id, $exception->getMessage());
             PrestaShopLogger::addLog('[Rutery] Order #' . (int) $order->id . ' could not be handed off. ' . $exception->getMessage(), 3);
         }
+    }
+
+    private function retryDelivery($orderId)
+    {
+        $order = new Order((int) $orderId);
+        $record = $orderId > 0 ? RuteryOrderRepository::getByOrderId($orderId) : false;
+
+        if (
+            !Validate::isLoadedObject($order)
+            || !$record
+            || (int) $record['id_rutery_order'] > 0
+            || !$this->isRuteryOrder($order)
+        ) {
+            $this->context->controller->errors[] = $this->l('This order is not eligible for a Rutery delivery retry.');
+            return;
+        }
+
+        if (!RuteryOrderRepository::createPending($orderId, (string) $record['codigo_externo'])) {
+            $this->context->controller->errors[] = $this->l('The Rutery order retry could not be prepared.');
+            return;
+        }
+
+        $this->createRuteryDelivery($order, (string) $record['codigo_externo']);
+        Tools::redirectAdmin($this->context->link->getAdminLink('AdminOrders', true, array(), array(
+            'id_order' => (int) $orderId,
+            'vieworder' => 1,
+        )));
     }
 
     private function buildOrderPayload(Order $order, $externalCode)
@@ -650,6 +698,7 @@ class Rutery extends CarrierModule
             'rutery_last_error' => (string) $record['last_error'],
             'rutery_refresh_action' => $refreshAction,
             'rutery_order_id_local' => $orderId,
+            'rutery_can_retry' => ((int) $record['id_rutery_order'] < 1 && (string) $record['last_error'] !== ''),
         ));
 
         return $this->fetch('module:' . $this->name . '/views/templates/hook/admin_order.tpl');
