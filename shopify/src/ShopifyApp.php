@@ -263,20 +263,50 @@ final class ShopifyApp
         $mapping = DeliveryStatusMapper::map($event);
         if ($mapping === null) $this->json(200, ['ok' => true, 'ignored' => true]);
 
-        $insert = $this->db->prepare('INSERT IGNORE INTO shopify_rutery_webhooks (shop_id, rutery_webhook_id, event_name) VALUES (?, ?, ?)');
-        $insert->execute([(int) $store['id'], (int) $deliveryId, $event]);
-        if ($insert->rowCount() === 0) $this->json(200, ['ok' => true, 'duplicate' => true]);
+        $externalCode = (string) $payload['codigo_externo'];
+        $expectedPrefix = 'SH-' . substr(hash('sha256', (string) $store['shop_domain']), 0, 12) . '-';
+        if (!str_starts_with($externalCode, $expectedPrefix)) {
+            $this->json(200, ['ok' => true, 'ignored' => true]);
+        }
 
-        $stmt = $this->db->prepare(
-            'UPDATE shopify_orders SET delivery_status = ?, delivery_status_rank = ?, delivery_updated_at = NOW()
-             WHERE shop_id = ? AND external_code = ? AND delivery_status_rank <= ?
-               AND delivery_status NOT IN ("delivered", "cancelled")'
-        );
-        $stmt->execute([
-            $mapping['key'], $mapping['rank'], (int) $store['id'],
-            (string) $payload['codigo_externo'], $mapping['rank'],
-        ]);
-        $this->json(200, ['ok' => true]);
+        $duplicate = false;
+        $this->db->beginTransaction();
+        try {
+            $orderStmt = $this->db->prepare(
+                'SELECT id FROM shopify_orders
+                  WHERE shop_id = ? AND external_code = ?
+                  LIMIT 1 FOR UPDATE'
+            );
+            $orderStmt->execute([(int) $store['id'], $externalCode]);
+            $mappedOrder = $orderStmt->fetch();
+            if (!$mappedOrder) {
+                $this->db->rollBack();
+                $this->json(503, ['ok' => false, 'error' => 'shopify_order_mapping_not_ready']);
+            }
+
+            $insert = $this->db->prepare(
+                'INSERT IGNORE INTO shopify_rutery_webhooks (shop_id, rutery_webhook_id, event_name)
+                 VALUES (?, ?, ?)'
+            );
+            $insert->execute([(int) $store['id'], (int) $deliveryId, $event]);
+            if ($insert->rowCount() === 0) {
+                $duplicate = true;
+            } else {
+                $stmt = $this->db->prepare(
+                    'UPDATE shopify_orders
+                        SET delivery_status = ?, delivery_status_rank = ?, delivery_updated_at = NOW()
+                      WHERE id = ? AND delivery_status_rank <= ?
+                        AND delivery_status NOT IN ("delivered", "cancelled")'
+                );
+                $stmt->execute([$mapping['key'], $mapping['rank'], (int) $mappedOrder['id'], $mapping['rank']]);
+            }
+            $this->db->commit();
+        } catch (\\Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+
+        $this->json(200, $duplicate ? ['ok' => true, 'duplicate' => true] : ['ok' => true]);
     }
 
     private function headers(): array
