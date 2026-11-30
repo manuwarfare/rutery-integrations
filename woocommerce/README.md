@@ -1,0 +1,97 @@
+# Rutery Delivery for WooCommerce
+
+**Development status: early implementation. Not ready for production stores.**
+
+This directory contains the native WooCommerce plugin. It connects a store to the merchant's Rutery account using the public API. It does not require a paid middleware service or third-party SDK.
+
+## Current implementation
+
+- WooCommerce settings tab for the Rutery API URL, API key and merchant webhook secret.
+- Read-only connection test using the authenticated orders endpoint.
+- Native shipping-zone method with live quotes from `POST /quote`.
+- Uses Rutery's USD amount for USD stores and VES amount for VES stores. Other store currencies are intentionally not converted or guessed.
+- Creates a Rutery delivery when a WooCommerce order enters Processing or Completed.
+- Uses stable `codigo_externo = WC-{order_id}` so retries resolve to the original Rutery order.
+- Saves Rutery order ID and tracking URL to WooCommerce order metadata.
+- Registers a dedicated Rutery webhook subscription.
+- Verifies HMAC-SHA256 signatures against the original request body, checks the five-minute timestamp window and deduplicates webhook IDs.
+- Applies delivery events to WooCommerce order statuses.
+- Sends a cancellation request when a WooCommerce order is cancelled.
+- Retries transient order-creation failures with bounded delays using WooCommerce Action Scheduler when available.
+
+## Not complete yet
+
+- Checkout Blocks compatibility has not been implemented or verified. The plugin currently declares it incompatible; do not enable this plugin on a Blocks-only checkout expecting Rutery rates.
+- Real-store integration tests have not been run.
+- Automated PHP/WooCommerce test suite and package installation checks are pending.
+- Administrative retry controls, full error diagnostics and operational support documentation are pending.
+- Compatibility has not yet been certified against the current supported WordPress/WooCommerce matrix.
+
+Do not interpret the current implementation list as production readiness.
+
+## Installation for development
+
+1. Package the contents of this directory as `rutery-woocommerce.zip` (the plugin PHP file must be at the ZIP root).
+2. In WordPress, open **Plugins → Add New Plugin → Upload Plugin** and upload the ZIP.
+3. Activate **Rutery Delivery for WooCommerce**.
+4. Open **WooCommerce → Settings → Rutery**.
+5. Enter the Rutery API URL, the API key belonging to the merchant, and that merchant's webhook secret.
+6. Save settings and use **Test Rutery connection**.
+7. Use **Register / refresh Rutery webhooks**. The WordPress site must be publicly reachable over HTTPS.
+8. Add **Rutery Delivery** to each WooCommerce shipping zone where it should be offered.
+
+The webhook secret is obtained in Rutery under **Commerce Portal → Profile → Webhook secret**. It is not the API key.
+
+## Order lifecycle
+
+A delivery is created when WooCommerce moves an order to Processing or Completed. Pending-payment orders are not sent to Rutery. The external code is deterministic and remains unchanged across retries.
+
+The API requires the customer's name, phone and destination address. The plugin uses the shipping address, falling back to billing address when no shipping address exists. It currently uses the billing phone.
+
+A Rutery quote is not a price reservation. Rutery calculates the delivery price again at order creation. If the final amount differs from the checkout quote, the Rutery order response remains authoritative; reconciliation of that difference in WooCommerce is still pending.
+
+## Webhook receiver
+
+The callback URL is:
+
+`https://STORE-DOMAIN/wp-json/rutery/v1/webhook`
+
+The receiver verifies the exact canonical message documented by Rutery:
+
+`v1\n{timestamp}\n{webhook_id}\n{raw_body}`
+
+The signature header must match `sha256={hex_hmac_sha256}`. The receiver rejects stale timestamps and invalid signatures, then deduplicates `X-Webhook-ID`.
+
+## Supported currency
+
+Rutery returns both USD and VES amounts. This implementation only offers the shipping method when the WooCommerce store currency is USD or VES. It deliberately does not apply an invented exchange rate.
+
+## Privacy and security
+
+- API credentials remain in server-side WordPress options and are never sent to the shopper's browser.
+- The webhook endpoint is public by design, but each request must pass HMAC verification.
+- Do not enable webhook subscriptions until the correct merchant webhook secret is configured.
+- Do not share WordPress debug logs containing customer details.
+- Use HTTPS on the store and keep WordPress, WooCommerce and PHP updated.
+
+## Manual test checklist
+
+- [ ] Install and activate with supported PHP and WooCommerce.
+- [ ] Configure API URL, API key and webhook secret.
+- [ ] Test connection with valid and invalid API keys.
+- [ ] Confirm the shipping method appears only in configured zones.
+- [ ] Quote an in-zone destination and verify the amount and currency.
+- [ ] Quote an out-of-zone destination and confirm the method is unavailable.
+- [ ] Complete a paid test order and confirm exactly one Rutery order is created.
+- [ ] Retry the same order creation and confirm the same Rutery order is returned.
+- [ ] Register the webhook and inspect the subscription in Rutery.
+- [ ] Deliver valid, invalid-signature, stale and duplicate webhook requests.
+- [ ] Verify assigned, at-pickup, on-way, delivered and cancelled events.
+- [ ] Cancel a WooCommerce order before rider pickup and inspect the Rutery response.
+- [ ] Simulate network failure and verify bounded retry behavior.
+- [ ] Verify tracking visibility to the administrator and customer.
+- [ ] Test checkout using classic checkout and Checkout Blocks before claiming support.
+
+## Version history
+
+See [CHANGELOG.md](CHANGELOG.md).
