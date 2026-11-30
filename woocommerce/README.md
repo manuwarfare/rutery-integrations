@@ -39,6 +39,8 @@ A WordPress.org-compatible development ZIP is committed at [dist/rutery-delivery
 
 The archive contains one top-level `rutery-delivery-for-woocommerce/` plugin folder, the plugin entry point, all runtime classes, the WordPress `readme.txt`, the `languages/` directory and the GPL license. Development tests and repository-only documentation are excluded.
 
+This package uses the WordPress.org-compatible plugin folder slug. When replacing the earlier private development ZIP (which installed into `rutery-woocommerce/`), deactivate and delete that earlier plugin folder before installing this build. Do not run both folders at the same time. The integration keeps the same WooCommerce option names and Rutery order metadata, which remain in the database when the old plugin files are deleted.
+
 ## Local validation and package build
 
 From the repository root:
