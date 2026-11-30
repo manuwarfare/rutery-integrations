@@ -1,6 +1,6 @@
 <?php
 /**
- * Payment timing rules for creating Rutery deliveries from PrestaShop orders.
+ * Dispatch eligibility derived from PrestaShop order states, not payment modules.
  */
 if (!defined('_PS_VERSION_')) {
     exit;
@@ -9,64 +9,7 @@ if (!defined('_PS_VERSION_')) {
 class RuteryPaymentPolicy
 {
     /**
-     * Normalize a comma/semicolon-separated list of payment module names.
-     *
-     * @param mixed $value
-     *
-     * @return array|false
-     */
-    public static function normalizeModuleList($value)
-    {
-        if (!is_string($value)) {
-            return false;
-        }
-
-        $parts = preg_split('/[,;]+/', strtolower(trim($value)));
-        if (!is_array($parts)) {
-            return false;
-        }
-
-        $modules = array();
-        foreach ($parts as $module) {
-            $module = trim($module);
-            if ($module === '') {
-                continue;
-            }
-            if (!preg_match('/^[a-z0-9_-]+$/', $module)) {
-                return false;
-            }
-            if (!in_array($module, $modules, true)) {
-                $modules[] = $module;
-            }
-        }
-
-        return $modules;
-    }
-
-    /**
-     * At order creation, dispatch immediately when the supplied initial state is paid,
-     * or when the payment module is explicitly allowed to dispatch before payment.
-     *
-     * @param string $paymentModule
-     * @param mixed $initialOrderStatus
-     * @param array $unpaidPaymentModules
-     *
-     * @return bool
-     */
-    public static function shouldDispatchAtValidation($paymentModule, $initialOrderStatus, array $unpaidPaymentModules)
-    {
-        if (self::isPaidStatus($initialOrderStatus)) {
-            return true;
-        }
-
-        $paymentModule = strtolower(trim((string) $paymentModule));
-
-        return $paymentModule !== ''
-            && in_array($paymentModule, $unpaidPaymentModules, true);
-    }
-
-    /**
-     * Only an OrderState marked as paid is a payment-confirmation event.
+     * True when PrestaShop marks the selected order state as paid.
      *
      * @param mixed $orderStatus
      *
@@ -77,5 +20,73 @@ class RuteryPaymentPolicy
         return is_object($orderStatus)
             && isset($orderStatus->paid)
             && (int) $orderStatus->paid === 1;
+    }
+
+    /**
+     * Decide whether a Rutery delivery may be created for this order state.
+     *
+     * PrestaShop's paid flag is the source of truth for every payment provider,
+     * including providers added in the future. The only standard unpaid state
+     * that dispatches immediately is the native Cash on Delivery validation
+     * state, because payment is collected at the destination.
+     *
+     * Canceled, payment-error and refunded states are always excluded, even if
+     * an administrator accidentally enables their paid flag.
+     *
+     * @param mixed $orderStatus
+     *
+     * @return bool
+     */
+    public static function shouldDispatch($orderStatus)
+    {
+        if (!is_object($orderStatus) || !isset($orderStatus->id)) {
+            return false;
+        }
+
+        $statusId = (int) $orderStatus->id;
+        if ($statusId < 1 || self::isBlockedState($statusId)) {
+            return false;
+        }
+
+        $codValidationId = self::getConfiguredStateId('PS_OS_COD_VALIDATION');
+        if ($codValidationId > 0 && $statusId === $codValidationId) {
+            return true;
+        }
+
+        return self::isPaidStatus($orderStatus);
+    }
+
+    /**
+     * Prevent terminal payment/order states from starting a new delivery.
+     *
+     * @param int $statusId
+     *
+     * @return bool
+     */
+    private static function isBlockedState($statusId)
+    {
+        $blockedKeys = array(
+            'PS_OS_CANCELED',
+            'PS_OS_ERROR',
+            'PS_OS_REFUND',
+        );
+
+        foreach ($blockedKeys as $key) {
+            $configuredId = self::getConfiguredStateId($key);
+            if ($configuredId > 0 && (int) $statusId === $configuredId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function getConfiguredStateId($key)
+    {
+        if (!class_exists('Configuration')) {
+            return 0;
+        }
+
+        return (int) Configuration::get($key);
     }
 }
