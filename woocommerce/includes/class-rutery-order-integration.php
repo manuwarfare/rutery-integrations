@@ -115,6 +115,27 @@ final class Rutery_WC_Order_Integration {
 
 	public static function render_admin_tracking( WC_Order $order ): void {
 		self::render_tracking( $order );
+
+		if (
+			$order->get_meta( '_rutery_order_id', true )
+			|| ! $order->get_meta( '_rutery_last_error', true )
+			|| ! in_array( $order->get_status(), array( 'processing', 'completed' ), true )
+			|| ! self::has_rutery_shipping( $order )
+		) {
+			return;
+		}
+
+		$retry_url = wp_nonce_url(
+			add_query_arg(
+				array(
+					'action'   => 'rutery_wc_retry_delivery',
+					'order_id' => $order->get_id(),
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'rutery_wc_retry_delivery_' . $order->get_id()
+		);
+		echo '<p><a class="button button-secondary" href="' . esc_url( $retry_url ) . '">' . esc_html__( 'Retry Rutery delivery creation', 'rutery-woocommerce' ) . '</a></p>';
 	}
 
 	public static function render_customer_tracking( $order ): void {
