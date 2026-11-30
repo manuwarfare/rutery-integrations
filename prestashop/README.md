@@ -11,11 +11,12 @@ The module declares compatibility with PrestaShop **8.2.0 through 9.x**, PHP **8
 ## Implemented foundation
 
 - Native `CarrierModule` integration. The module creates a Rutery carrier and implements both PrestaShop shipping quote methods.
-- The Rutery brand icon is included as `logo.png` in the module root. It is a 32 × 32 PNG rendered from the original supplied Rutery brand PNG; the original artwork is preserved.
+- The Rutery brand icon is included as `logo.png` in the module root. It is a 32 × 32 PNG rendered from the original supplied Rutery brand PNG; the original artwork, colors and proportions are preserved.
 - Carrier availability is initialized for active shipping zones and customer groups. A broad technical weight range supports PrestaShop's range-based carrier discovery; the actual checkout amount still comes from Rutery. The carrier identity is updated through PrestaShop's `actionCarrierUpdate` hook when the Back Office duplicates the carrier while editing it.
-- Version 0.1.6 makes delivery creation state-driven and independent of payment-provider names. Any PrestaShop OrderState marked `paid = 1` can authorize dispatch, including states produced by PayPal, Stripe, Mercado Pago, custom gateways or future payment modules. The native `PS_OS_COD_VALIDATION` state is the standard exception that dispatches before payment because cash is collected at delivery. Canceled, payment-error and refunded core states are always blocked.
+- Version 0.1.7 makes delivery creation state-driven and independent of payment-provider names. Any PrestaShop OrderState marked `paid = 1` can authorize dispatch, including states produced by PayPal, Stripe, Mercado Pago, custom gateways or future payment modules. The native `PS_OS_COD_VALIDATION` state is the standard exception that dispatches before payment because cash is collected at delivery. Canceled, payment-error and refunded core states are always blocked.
 - The module uses `actionOrderStatusPostUpdate` for payment confirmation, and repairs that hook registration when an administrator opens module configuration after updating an existing installation.
 - Orders waiting for payment show **Awaiting payment confirmation** in the order view. Manual retries use the same eligibility rule: a paid order state or the native Cash on Delivery validation state.
+- When Rutery Delivery is the selected carrier, the native checkout delivery step requires a contact number in either the delivery or invoice address. The module uses PrestaShop's carrier-scoped `actionValidateStepComplete` hook to stop checkout before the customer reaches payment if both address phone fields are empty.
 - Version 0.1.3's runtime `Carrier` definition diagnostics and repair behavior remain included.
 - Live quote requests to Rutery `POST /quote`, using the delivery address in the cart.
 - USD and VES store currencies are supported. Other currencies are deliberately not converted or guessed.
@@ -28,7 +29,7 @@ The module declares compatibility with PrestaShop **8.2.0 through 9.x**, PHP **8
 - Rutery delivery status and tracking link are shown on the PrestaShop Back Office order and customer order detail/confirmation pages.
 - Administrator can refresh the current logistics status from Rutery using `GET /orders/{id}/status`. A failed local database update is shown as an error instead of being silently treated as a successful refresh.
 - When a PrestaShop order is cancelled, the module sends a cancellation request to Rutery with a reason. Rutery remains authoritative about whether cancellation is still allowed. A cancellation event originating in Rutery is guarded to prevent sending the same request back.
-- An administrator can manually retry a Rutery order handoff if the original API request failed.
+- An administrator can manually retry a Rutery order handoff if the original API request failed. The order panel explicitly reports whether the retry created the delivery, failed and needs correction, or was ineligible.
 
 ## Important behavior
 
@@ -42,10 +43,10 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 ## Install the test module
 
-1. Download the [Rutery PrestaShop 0.1.6 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.6.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
+1. Download the [Rutery PrestaShop 0.1.7 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.7.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
 2. In the PrestaShop Back Office, open **Modules → Module Manager → Upload a module**.
-3. Upload `rutery-prestashop-0.1.6.zip` and install **Rutery Delivery**. For an existing installation, upload the new ZIP as an update; do not uninstall just to update the module.
-4. Open the module's configuration page once after updating. Version 0.1.6 registers `actionOrderStatusPostUpdate` automatically when an existing installation's administrator opens the module configuration after updating.
+3. Upload `rutery-prestashop-0.1.7.zip` and install **Rutery Delivery**. For an existing installation, upload the new ZIP as an update; do not uninstall just to update the module.
+4. Open the module's configuration page once after updating. Version 0.1.7 registers `actionOrderStatusPostUpdate` automatically when an existing installation's administrator opens the module configuration after updating.
 5. Set or verify the Rutery API URL, the merchant API key and the merchant webhook secret.
 6. Use **Test Rutery connection**.
 7. Use **Register / refresh webhooks**. The store must be publicly accessible over HTTPS.
@@ -118,6 +119,8 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - [ ] Test a covered VES destination and verify the exact Rutery quote.
 - [ ] Test an out-of-coverage destination and confirm Rutery is not offered.
 - [ ] Test an unsupported currency and confirm no invented conversion is applied.
+- [ ] Attempt checkout with Rutery Delivery and no phone number in either address; confirm the delivery step is blocked with a clear validation message before payment.
+- [ ] Add a phone to the delivery address, retry checkout and confirm it can continue.
 - [ ] Place a Rutery order using bank transfer and confirm no Rutery delivery is created while its OrderState is unpaid; confirm payment in PrestaShop and verify exactly one Rutery delivery is then created.
 - [ ] Place a Rutery order using cheque and confirm it remains awaiting payment until a paid OrderState is applied.
 - [ ] Place a Rutery order in the native Cash on Delivery validation state and confirm that the delivery is created at checkout, independent of the payment-module name.
@@ -132,7 +135,8 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - [ ] Verify manual status refresh.
 - [ ] Cancel a PrestaShop order before rider pickup and inspect Rutery's cancellation response.
 - [ ] Attempt cancellation after rider pickup and confirm PrestaShop records Rutery's rejection without pretending the delivery was cancelled.
-- [ ] Simulate a temporary API outage during order handoff and test the administrator retry.
+- [ ] Simulate a temporary API outage during order handoff and test the administrator retry; confirm the order panel displays the retry result.
+- [ ] For an older order without a phone, add a number to its delivery or invoice address and retry; confirm Rutery creates the linked delivery and the tracking link appears.
 - [ ] Verify editing the carrier does not break the module's carrier identification.
 - [ ] Test multi-shop behavior, tax settings, and the classic and one-page checkout flows before claiming compatibility.
 
@@ -140,12 +144,12 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 
 - Full automated repository test execution and integration tests against real PrestaShop installations.
 - Asynchronous create/retry queue and operational retry scheduling.
-- A production compatibility matrix across supported PHP, PrestaShop and checkout module combinations.
-- Marketplace packaging requirements, translations and branded module icon.
+- A production compatibility matrix across supported PHP, PrestaShop and checkout module combinations, including third-party one-page checkout modules.
+- Marketplace packaging requirements and translations.
 - Full multi-shop certification.
 - Verification of tax-inclusive/tax-exclusive shipping configuration in real stores.
 
-The 0.1.6 development ZIP contains the runtime/configuration/template files under the required top-level `rutery/` folder. The PrestaShop 9.1.4 `Carrier.name` scalar-field issue has been corrected in this build. Its central directory, local headers, file sizes and CRC32 values were re-read and validated. It is a development test build, not a production release. The PHP lint runner and live PrestaShop 9.1.4 installation acceptance are still pending.
+The 0.1.7 development ZIP contains the runtime/configuration/template files under the required top-level `rutery/` folder. The PrestaShop 9.1.4 `Carrier.name` scalar-field issue has been corrected in this build. Its central directory, local headers, file sizes and CRC32 values were re-read and validated. It is a development test build, not a production release. The PHP lint runner and live PrestaShop 9.1.4 installation acceptance are still pending.
 
 
 ## Payment-state decision
