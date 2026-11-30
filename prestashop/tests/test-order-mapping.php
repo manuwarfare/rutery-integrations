@@ -47,6 +47,22 @@ rutery_status_assert(
     !RuteryOrderRepository::canAdvanceStatus('cancelled', 'delivered'),
     'does not revive a cancelled delivery'
 );
+rutery_status_assert(
+    RuteryOrderRepository::canAdvanceStatus('assigned', 'cancelled'),
+    'allows cancellation to advance an assigned delivery'
+);
+rutery_status_assert(
+    !RuteryOrderRepository::canAdvanceStatus('cancelled', 'assigned'),
+    'prevents a delayed assignment event from reviving a cancelled delivery'
+);
+rutery_status_assert(
+    !RuteryOrderRepository::canAdvanceStatus('delivered', 'cancelled'),
+    'does not replace a completed delivery with a late cancellation'
+);
+rutery_status_assert(
+    RuteryOrderRepository::canAdvanceStatus('assigned', 'assigned'),
+    'treats a repeated assignment status as an idempotent delivery'
+);
 
 
-echo "PASS: 15 PrestaShop delivery status and store-isolation checks" . PHP_EOL;
+echo "PASS: 19 PrestaShop delivery status and store-isolation checks" . PHP_EOL;
