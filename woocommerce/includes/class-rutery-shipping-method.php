@@ -54,9 +54,8 @@ final class Rutery_WC_Shipping_Method extends WC_Shipping_Method {
 			return;
 		}
 
-		$settings = get_option( 'woocommerce_rutery_settings', array() );
-		$api_url  = isset( $settings['api_url'] ) ? esc_url_raw( $settings['api_url'] ) : 'https://rutery.com/api/v1';
-		$api_key  = isset( $settings['api_key'] ) ? (string) $settings['api_key'] : '';
+		$api_url = (string) get_option( 'woocommerce_rutery_api_url', 'https://rutery.com/api/v1' );
+		$api_key = (string) get_option( 'woocommerce_rutery_api_key', '' );
 
 		$destination = $package['destination'] ?? array();
 		$address     = trim(
@@ -82,7 +81,7 @@ final class Rutery_WC_Shipping_Method extends WC_Shipping_Method {
 		$client = new Rutery_WC_API_Client( $api_url, $api_key );
 		$quote  = $client->quote( array( 'direccion_destino' => $address ) );
 
-		if ( is_wp_error( $quote ) || empty( $quote['costo_envio_usd'] ) && ! isset( $quote['costo_envio_usd'] ) ) {
+		if ( is_wp_error( $quote ) || ! isset( $quote['costo_envio_usd'], $quote['costo_envio_ves'] ) ) {
 			if ( function_exists( 'wc_get_logger' ) ) {
 				wc_get_logger()->warning(
 					'Rutery quote unavailable; shipping method omitted from this calculation.',
@@ -92,7 +91,17 @@ final class Rutery_WC_Shipping_Method extends WC_Shipping_Method {
 			return;
 		}
 
-		$amount = (float) $quote['costo_envio_usd'];
+		$currency = get_woocommerce_currency();
+		if ( 'USD' === $currency ) {
+			$amount = (float) $quote['costo_envio_usd'];
+		} elseif ( 'VES' === $currency ) {
+			$amount = (float) $quote['costo_envio_ves'];
+		} else {
+			if ( function_exists( 'wc_get_logger' ) ) {
+				wc_get_logger()->error( 'Rutery returns USD and VES prices only; this store currency is not supported.', array( 'source' => 'rutery-woocommerce' ) );
+			}
+			return;
+		}
 		if ( $amount < 0 ) {
 			return;
 		}
