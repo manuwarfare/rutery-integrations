@@ -10,7 +10,7 @@ All platform plugins and connectors live in this repository, each isolated in it
 | --- | --- | --- |
 | WooCommerce | `woocommerce/` | WordPress.org review-fix build: `dist/rutery-delivery-for-woocommerce-0.1.3.zip`; validation pending |
 | PrestaShop | `prestashop/` | Planned |
-| Shopify | `shopify/` | Planned |
+| Shopify | `shopify/` | Foundation in draft PR #4; live store validation and public-release requirements pending |
 
 ## WooCommerce test package
 
@@ -80,3 +80,8 @@ docs/
 ## License
 
 GNU General Public License v2 or later (GPL-2.0-or-later), suitable for WordPress plugin distribution. Individual platform directories will document any additional platform-specific licensing requirements.
+
+
+## Shopify foundation
+
+A first standalone, OAuth-based, multi-store Shopify application is under development in [PR #4](https://github.com/manuwarfare/rutery-integrations/pull/4). It currently includes carrier-rate callbacks, Rutery order handoff, signed webhooks, and an encrypted processing queue. It is a development foundation, not an App Store-ready release. See [shopify/README.md](shopify/README.md) for setup, plan eligibility, privacy-release blockers, and current limitations.
