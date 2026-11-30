@@ -62,9 +62,11 @@ final class Rutery_WC_Order_Integration {
 			if ( $retryable && $attempt <= 3 ) {
 				$delays = array( 60, 300, 900 );
 				$run_at = time() + $delays[ $attempt - 1 ];
+				$scheduled = false;
 				if ( function_exists( 'as_schedule_single_action' ) ) {
-					as_schedule_single_action( $run_at, 'rutery_wc_retry_create_delivery', array( $order_id ), 'rutery-woocommerce', true );
-				} else {
+					$scheduled = (bool) as_schedule_single_action( $run_at, 'rutery_wc_retry_create_delivery', array( $order_id ), 'rutery-woocommerce', true );
+				}
+				if ( ! $scheduled ) {
 					wp_schedule_single_event( $run_at, 'rutery_wc_retry_create_delivery', array( $order_id ) );
 				}
 			}
