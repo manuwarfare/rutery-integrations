@@ -54,6 +54,34 @@ class RuteryOrderRepository
         return Db::getInstance()->execute($sql);
     }
 
+    public static function markAwaitingPayment($orderId)
+    {
+        $now = date('Y-m-d H:i:s');
+        return Db::getInstance()->update(
+            'rutery_order',
+            array(
+                'delivery_status' => 'awaiting_payment',
+                'last_error' => null,
+                'date_upd' => $now,
+            ),
+            'id_order = ' . (int) $orderId . ' AND (id_rutery_order IS NULL OR id_rutery_order = 0)'
+        );
+    }
+
+    public static function markDispatchPending($orderId)
+    {
+        $now = date('Y-m-d H:i:s');
+        return Db::getInstance()->update(
+            'rutery_order',
+            array(
+                'delivery_status' => 'pending',
+                'last_error' => null,
+                'date_upd' => $now,
+            ),
+            'id_order = ' . (int) $orderId . ' AND (id_rutery_order IS NULL OR id_rutery_order = 0)'
+        );
+    }
+
     public static function getByOrderId($orderId)
     {
         return Db::getInstance()->getRow(
@@ -200,6 +228,7 @@ class RuteryOrderRepository
     public static function labelForStatus($status)
     {
         $labels = array(
+            'awaiting_payment' => 'Awaiting payment confirmation',
             'pending' => 'Waiting for Rutery',
             'created' => 'Created in Rutery',
             'awaiting_rider' => 'Waiting for rider assignment',
@@ -217,6 +246,7 @@ class RuteryOrderRepository
     private static function canAdvance($current, $incoming)
     {
         $rank = array(
+            'awaiting_payment' => -2,
             'pending' => -1,
             'created' => 0,
             'awaiting_rider' => 5,
