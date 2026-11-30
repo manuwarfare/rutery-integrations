@@ -9,3 +9,4 @@
 - Fixed webhook event matching so Rutery's dotted event identifiers are preserved.
 - Added deterministic HMAC signature regression tests and local PHP lint runner.
 - Added reproducible WordPress plugin ZIP packaging script.
+- Added an administrator-only, nonce-protected manual retry control for failed Rutery delivery creation.
