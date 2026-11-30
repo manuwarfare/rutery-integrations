@@ -49,19 +49,31 @@ final class Rutery_WC_Webhooks {
 		}
 
 		$dedupe_key = '_rutery_webhook_' . $webhook_id;
-		if ( get_option( $dedupe_key, false ) ) {
-			return new WP_REST_Response( array( 'ok' => true, 'duplicate' => true ), 200 );
+		$claim      = array( 'state' => 'processing', 'started_at' => time() );
+		if ( ! add_option( $dedupe_key, $claim, '', false ) ) {
+			$existing = get_option( $dedupe_key, array() );
+			if ( is_array( $existing ) && 'done' === ( $existing['state'] ?? '' ) ) {
+				return new WP_REST_Response( array( 'ok' => true, 'duplicate' => true ), 200 );
+			}
+			if ( is_array( $existing ) && 'processing' === ( $existing['state'] ?? '' ) && time() - absint( $existing['started_at'] ?? 0 ) < 600 ) {
+				return new WP_REST_Response( array( 'ok' => false, 'error' => 'webhook_processing' ), 503 );
+			}
+			delete_option( $dedupe_key );
+			if ( ! add_option( $dedupe_key, $claim, '', false ) ) {
+				return new WP_REST_Response( array( 'ok' => false, 'error' => 'webhook_processing' ), 503 );
+			}
 		}
 
 		$order_id = self::order_id_from_external_code( (string) $event['codigo_externo'] );
 		if ( ! $order_id ) {
 			// Acknowledge unrelated events so Rutery does not retry an event for another system.
-			add_option( $dedupe_key, time(), '', false );
+			update_option( $dedupe_key, array( 'state' => 'done', 'processed_at' => time() ), false );
 			return new WP_REST_Response( array( 'ok' => true, 'ignored' => true ), 200 );
 		}
 
 		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
+			delete_option( $dedupe_key );
 			return new WP_REST_Response( array( 'ok' => false, 'error' => 'order_not_found' ), 404 );
 		}
 
@@ -96,8 +108,8 @@ final class Rutery_WC_Webhooks {
 		$order->update_meta_data( '_rutery_last_event', $event_name );
 		$order->save();
 
-		// Store the deduplication marker only after successful order processing.
-		add_option( $dedupe_key, time(), '', false );
+		// Mark the event complete only after the WooCommerce order was updated.
+		update_option( $dedupe_key, array( 'state' => 'done', 'processed_at' => time() ), false );
 
 		return new WP_REST_Response( array( 'ok' => true ), 200 );
 	}
