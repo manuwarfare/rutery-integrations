@@ -13,7 +13,7 @@ The module declares compatibility with PrestaShop **8.2.0 through 9.x**, PHP **8
 - Native `CarrierModule` integration. The module creates a Rutery carrier and implements both PrestaShop shipping quote methods.
 - The Rutery brand icon is included as `logo.png` in the module root (32 × 32 PNG, as required by the PrestaShop 9 module documentation).
 - Carrier availability is initialized for active shipping zones and customer groups. A broad technical weight range supports PrestaShop's range-based carrier discovery; the actual checkout amount still comes from Rutery. The carrier identity is updated through PrestaShop's `actionCarrierUpdate` hook when the Back Office duplicates the carrier while editing it.
-- Version 0.1.4 makes delivery creation payment-aware. Bank transfers, cheque payments and other unpaid gateways create a local Rutery link but do not send the delivery to Rutery until an administrator moves the order into an OrderState marked as paid. The standard `ps_cashondelivery` module is allowed to dispatch immediately because collection occurs at the door; merchants can add other payment-module names to the explicit pre-payment allowlist in the module settings.
+- Version 0.1.5 makes delivery creation state-driven and independent of payment-provider names. Any PrestaShop OrderState marked `paid = 1` can authorize dispatch, including states produced by PayPal, Stripe, Mercado Pago, custom gateways or future payment modules. The native `PS_OS_COD_VALIDATION` state is the standard exception that dispatches before payment because cash is collected at delivery. Canceled, payment-error and refunded core states are always blocked.
 - The module uses `actionOrderStatusPostUpdate` for payment confirmation, and repairs that hook registration when an administrator opens module configuration after updating an existing installation.
 - Orders waiting for payment show **Awaiting payment confirmation** in the order view. Manual retries are blocked until the payment state is paid or the gateway is allowlisted.
 - Version 0.1.3's runtime `Carrier` definition diagnostics and repair behavior remain included.
@@ -34,7 +34,7 @@ The module declares compatibility with PrestaShop **8.2.0 through 9.x**, PHP **8
 
 The module does **not** change PrestaShop's payment state or mark a payment as collected when Rutery reports a delivery as Delivered. Delivery status is stored separately from the order/payment state. This is important for Cash on Delivery and other payment methods.
 
-Rutery handoff follows payment timing. At order validation, an unpaid payment gateway (for example, bank transfer or cheque) is kept in the local module table with status **Awaiting payment confirmation**; no Rutery delivery is created yet. Once an administrator changes the PrestaShop order to an OrderState with `paid = 1`, the module creates the Rutery delivery through `actionOrderStatusPostUpdate`. The standard `ps_cashondelivery` payment module is exempt by default because the customer pays the rider at delivery. Additional payment module names can be configured explicitly in the module settings. Unknown gateways are not assumed to be cash on delivery.
+Rutery handoff follows the PrestaShop order state, not the payment-provider name. At order validation, if the initial OrderState has `paid = 1`, the delivery is created. If not, the link stays locally as **Awaiting payment confirmation** until PrestaShop moves the order into a state marked `paid = 1`; `actionOrderStatusPostUpdate` then creates the delivery. The native `PS_OS_COD_VALIDATION` state is the only standard unpaid-state exception, because the rider collects payment at the destination. Any current or future payment module works through the same rule: its confirmed/captured state must be marked paid, while pending, authorization-only, voided, partial-payment and failed states must remain unpaid. The native canceled, payment-error and refunded states are always blocked.
 
 Eligible Rutery handoffs run synchronously with an eight-second HTTP timeout: COD (or another explicitly allowlisted gateway) is handed off during order validation, while paid gateways are handed off after PrestaShop persists the paid state. If the API call fails, the order remains in PrestaShop, the error is recorded in the module's order table, and an administrator can retry from the order view once payment eligibility is met. An asynchronous retry queue is not yet implemented. Webhook status updates are serialized per order to prevent a concurrent delayed event from overwriting a newer state.
 
@@ -42,10 +42,10 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 ## Install the test module
 
-1. Download the [Rutery PrestaShop 0.1.4 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.4.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
+1. Download the [Rutery PrestaShop 0.1.5 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.5.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
 2. In the PrestaShop Back Office, open **Modules → Module Manager → Upload a module**.
-3. Upload `rutery-prestashop-0.1.4.zip` and install **Rutery Delivery**. For an existing installation, upload the new ZIP as an update; do not uninstall just to update the module.
-4. Open the module's configuration page once after updating. Version 0.1.4 registers the new `actionOrderStatusPostUpdate` payment-confirmation hook for existing installations automatically.
+3. Upload `rutery-prestashop-0.1.5.zip` and install **Rutery Delivery**. For an existing installation, upload the new ZIP as an update; do not uninstall just to update the module.
+4. Open the module's configuration page once after updating. Version 0.1.5 uses `actionOrderStatusPostUpdate` for state-driven payment confirmation for existing installations automatically.
 5. Set or verify the Rutery API URL, the merchant API key and the merchant webhook secret.
 6. Use **Test Rutery connection**.
 7. Use **Register / refresh webhooks**. The store must be publicly accessible over HTTPS.
@@ -54,7 +54,7 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 The webhook secret is managed in Rutery under **Commerce Portal → Profile → Webhook secret**. It is different from the API key.
 
-Under the credentials, **Payment modules allowed to create Rutery deliveries before payment confirmation** contains a comma-separated list of PrestaShop payment module technical names. By default it contains `ps_cashondelivery`. Leave it empty to require a paid order state for every payment method. For a custom cash-on-delivery gateway, add that gateway's module name explicitly.
+There is no payment-module allowlist. The module reads the `paid` property of the current PrestaShop OrderState. For online payment providers such as PayPal, Stripe, Mercado Pago and custom gateways, configure the gateway's authorization/pending state as unpaid and its successful captured/confirmed state as paid. Custom cash-on-delivery gateways should use the native `PS_OS_COD_VALIDATION` order state so dispatch can begin before collection at the door.
 
 ## Checkout behavior
 
@@ -121,7 +121,7 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - [ ] Place a Rutery order using bank transfer and confirm no Rutery delivery is created while its OrderState is unpaid; confirm payment in PrestaShop and verify exactly one Rutery delivery is then created.
 - [ ] Place a Rutery order using cheque and confirm it remains awaiting payment until a paid OrderState is applied.
 - [ ] Place a Rutery order using the standard `ps_cashondelivery` module and confirm the delivery is created at checkout.
-- [ ] Verify a custom pre-payment payment module is dispatched only when explicitly allowlisted.
+- [ ] Verify every provider dispatches when its PrestaShop order state is marked paid, while native Cash on Delivery validation dispatches before payment.
 - [ ] Place a paid Rutery order and confirm exactly one Rutery delivery is created.
 - [ ] Confirm a Venezuelan national phone is sent in international format, e.g. `04142300408` → `+584142300408`.
 - [ ] Confirm Rutery order ID/tracking appear in both Back Office and customer order views.
@@ -143,4 +143,16 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - Full multi-shop certification.
 - Verification of tax-inclusive/tax-exclusive shipping configuration in real stores.
 
-The 0.1.4 development ZIP contains 16 runtime/configuration/template files under the required top-level `rutery/` folder. The PrestaShop 9.1.4 `Carrier.name` scalar-field issue has been corrected in this build. Its central directory, local headers, file sizes and CRC32 values were re-read and validated. It is a development test build, not a production release. The PHP lint runner and live PrestaShop 9.1.4 installation acceptance are still pending.
+The 0.1.5 development ZIP contains 16 runtime/configuration/template files under the required top-level `rutery/` folder. The PrestaShop 9.1.4 `Carrier.name` scalar-field issue has been corrected in this build. Its central directory, local headers, file sizes and CRC32 values were re-read and validated. It is a development test build, not a production release. The PHP lint runner and live PrestaShop 9.1.4 installation acceptance are still pending.
+
+
+## Payment-state decision
+
+The module does not identify gateways by module name. It relies on the PrestaShop OrderState `paid` property:
+
+- `paid = 1`: dispatch is authorized for the selected carrier, regardless of whether the provider is PayPal, Stripe, Mercado Pago or a custom module.
+- `paid = 0`: keep the order awaiting payment; this includes awaiting bank transfer/check, authorization pending capture, authorization voided, payment error and unpaid partial payment.
+- Native `PS_OS_COD_VALIDATION`: dispatch before payment because cash is collected at delivery.
+- Native canceled, payment-error and refunded states: never start a new Rutery delivery, even if their paid flag was accidentally enabled.
+
+A partial refund or custom status follows its own PrestaShop `paid` flag. Delivery status remains separate from payment/order status; a Rutery cancellation does not automatically cancel the sale or issue a refund in PrestaShop.
