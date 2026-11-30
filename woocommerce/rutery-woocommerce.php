@@ -43,9 +43,15 @@ add_action(
 		}
 
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-api-client.php';
-		require_once RUTERY_WC_PATH . 'includes/class-rutery-shipping-method.php';
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-webhooks.php';
 		require_once RUTERY_WC_PATH . 'includes/class-rutery-order-integration.php';
+
+		add_action(
+			'woocommerce_shipping_init',
+			static function (): void {
+				require_once RUTERY_WC_PATH . 'includes/class-rutery-shipping-method.php';
+			}
+		);
 
 		add_filter(
 			'woocommerce_shipping_methods',
