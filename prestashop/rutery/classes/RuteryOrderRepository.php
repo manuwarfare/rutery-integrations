@@ -109,28 +109,61 @@ class RuteryOrderRepository
 
     public static function updateStatus($orderId, $status, $eventName)
     {
-        $current = self::getByOrderId($orderId);
-        if (!$current) {
+        $db = Db::getInstance();
+        $orderId = (int) $orderId;
+        $status = (string) $status;
+
+        // Serialize concurrent webhook deliveries. Without a row lock, a late
+        // order.on_way request could overwrite delivered after both requests
+        // independently read the same previous state.
+        if (!$db->execute('START TRANSACTION')) {
             return false;
         }
 
-        $currentStatus = (string) $current['delivery_status'];
-        if (!self::canAdvance($currentStatus, (string) $status)) {
-            return true;
-        }
+        try {
+            $current = $db->getRow(
+                'SELECT delivery_status FROM ' . bqSQL(_DB_PREFIX_ . 'rutery_order')
+                . ' WHERE id_order = ' . $orderId . ' FOR UPDATE'
+            );
 
-        $now = date('Y-m-d H:i:s');
-        return Db::getInstance()->update(
-            'rutery_order',
-            array(
-                'delivery_status' => pSQL($status),
-                'last_event' => pSQL($eventName),
-                'last_sync' => $now,
-                'last_error' => null,
-                'date_upd' => $now,
-            ),
-            'id_order = ' . (int) $orderId
-        );
+            if (!$current) {
+                $db->execute('COMMIT');
+                return false;
+            }
+
+            $currentStatus = (string) $current['delivery_status'];
+            if (self::canAdvance($currentStatus, $status)) {
+                $now = date('Y-m-d H:i:s');
+                $updated = $db->update(
+                    'rutery_order',
+                    array(
+                        'delivery_status' => pSQL($status),
+                        'last_event' => pSQL($eventName),
+                        'last_sync' => $now,
+                        'last_error' => null,
+                        'date_upd' => $now,
+                    ),
+                    'id_order = ' . $orderId
+                );
+                if (!$updated) {
+                    throw new RuntimeException('Could not persist Rutery delivery status.');
+                }
+            }
+
+            if (!$db->execute('COMMIT')) {
+                throw new RuntimeException('Could not commit the Rutery delivery status update.');
+            }
+
+            return true;
+        } catch (Exception $exception) {
+            $db->execute('ROLLBACK');
+            throw $exception;
+        }
+    }
+
+    public static function canAdvanceStatus($current, $incoming)
+    {
+        return self::canAdvance((string) $current, (string) $incoming);
     }
 
     public static function mapApiStatus($status)
@@ -184,7 +217,7 @@ class RuteryOrderRepository
     private static function canAdvance($current, $incoming)
     {
         $rank = array(
-            'pending' => 0,
+            'pending' => -1,
             'created' => 0,
             'awaiting_rider' => 5,
             'assigned' => 10,
