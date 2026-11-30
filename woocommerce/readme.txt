@@ -3,7 +3,7 @@ Contributors: rutery
 Tags: woocommerce, delivery, shipping, rutery, courier
 Requires at least: 6.5
 Requires PHP: 8.1
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -43,6 +43,10 @@ The plugin uses WooCommerce's native server-side shipping-method API, which is l
 No. The connector uses the Rutery API and WordPress/WooCommerce facilities.
 
 == Changelog ==
+
+= 0.1.1 =
+* Normalize customer phone numbers using the selected WooCommerce shipping or billing country.
+* Show Rutery delivery status in the WooCommerce order and add manual status synchronization.
 
 = 0.1.0 =
 * Initial development version. Not production-ready.
