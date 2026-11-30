@@ -20,7 +20,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.5';
+        $this->version = '0.1.6';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -200,7 +200,7 @@ class Rutery extends CarrierModule
 
         $html = '<div class="panel">';
         $html .= '<h3><i class="icon-truck"></i> ' . $this->l('Rutery delivery integration') . '</h3>';
-        $html .= '<p class="help-block">' . $this->l('Module build: ') . '0.1.5</p>';
+        $html .= '<p class="help-block">' . $this->l('Module build: ') . '0.1.6</p>';
         $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
         $carrierReady = false;
         if ($carrierId > 0) {
@@ -1122,9 +1122,14 @@ class Rutery extends CarrierModule
                 throw new RuntimeException('Rutery returned an unsupported delivery status.');
             }
 
-            RuteryOrderRepository::updateStatus($orderId, $status, 'manual_status_refresh');
-            if ($status === 'cancelled') {
-                RuteryOrderRepository::markCancellationRequested($orderId);
+            if (!RuteryOrderRepository::updateStatus($orderId, $status, 'manual_status_refresh')) {
+                throw new RuntimeException('PrestaShop could not save the Rutery delivery status.');
+            }
+            if (
+                $status === 'cancelled'
+                && !RuteryOrderRepository::markCancellationRequested($orderId)
+            ) {
+                throw new RuntimeException('PrestaShop could not save the Rutery cancellation marker.');
             }
             Tools::redirectAdmin($this->context->link->getAdminLink('AdminOrders', true, array(), array(
                 'id_order' => $orderId,
