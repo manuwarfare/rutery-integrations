@@ -10,10 +10,12 @@ if [[ -z "$VERSION" ]]; then
   echo "Could not read the PrestaShop module version." >&2
   exit 1
 fi
-if ! command -v zip >/dev/null 2>&1; then
-  echo "The zip command is required." >&2
-  exit 1
-fi
+for command in zip unzip; do
+  if ! command -v "$command" >/dev/null 2>&1; then
+    echo "The $command command is required." >&2
+    exit 1
+  fi
+done
 
 mkdir -p "$DIST_DIR"
 STAGING_DIR="$(mktemp -d)"
@@ -26,7 +28,32 @@ rm -f "$OUTPUT"
 (
   cd "$STAGING_DIR"
   zip -qr "$OUTPUT" rutery
-  zip -T "$OUTPUT" >/dev/null
 )
 
-echo "Created $OUTPUT"
+# Verify the archive independently after creation. A ZIP with a damaged central
+# directory can exist on disk and still be rejected by PrestaShop's uploader.
+zip -T "$OUTPUT" >/dev/null
+unzip -tqq "$OUTPUT"
+
+ZIP_LIST="$(unzip -Z1 "$OUTPUT")"
+if ! grep -Fxq 'rutery/rutery.php' <<<"$ZIP_LIST"; then
+  echo "Package is missing rutery/rutery.php at the archive root." >&2
+  exit 1
+fi
+if ! grep -Fxq 'rutery/config.xml' <<<"$ZIP_LIST"; then
+  echo "Package is missing rutery/config.xml at the archive root." >&2
+  exit 1
+fi
+if grep -Ev '^rutery/[^/].*' <<<"$ZIP_LIST" | grep -q .; then
+  echo "Package contains files outside the required top-level rutery/ directory." >&2
+  exit 1
+fi
+
+EXPECTED_FILES="$(find "$MODULE_DIR" -type f | wc -l | tr -d ' ')"
+PACKAGED_FILES="$(printf '%s\n' "$ZIP_LIST" | awk 'NF { count++ } END { print count + 0 }')"
+if [[ "$EXPECTED_FILES" != "$PACKAGED_FILES" ]]; then
+  echo "Package file count mismatch: expected $EXPECTED_FILES, found $PACKAGED_FILES." >&2
+  exit 1
+fi
+
+echo "Created and verified $OUTPUT ($PACKAGED_FILES files)."

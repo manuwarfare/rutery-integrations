@@ -45,9 +45,9 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 ## Install the test module
 
-1. Download the [Rutery PrestaShop 0.1.8 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.8.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
+1. Download the [Rutery PrestaShop 0.1.8 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.8.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`. The packaging script runs two ZIP integrity checks and confirms the archive contains every module file under the required top-level `rutery/` directory.
 2. In the PrestaShop Back Office, open **Modules → Module Manager → Upload a module**.
-3. Upload `rutery-prestashop-0.1.7.zip` and install **Rutery Delivery**. For an existing installation, upload the new ZIP as an update; do not uninstall just to update the module.
+3. Upload `rutery-prestashop-0.1.8.zip` and install or update **Rutery Delivery**. For an existing 0.1.7 installation, upload it as an update; do not uninstall the module.
 4. Version 0.1.8 includes an automatic upgrade script that registers the carrier-specific checkout hooks and extends the module schema. No uninstall, manual SQL or global customer-address configuration is required. Open the module configuration page and confirm that the API/carrier settings remain intact.
 5. Set or verify the Rutery API URL, the merchant API key and the merchant webhook secret.
 6. Use **Test Rutery connection**.
