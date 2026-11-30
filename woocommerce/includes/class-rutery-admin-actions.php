@@ -10,6 +10,7 @@ final class Rutery_WC_Admin_Actions {
 		add_action( 'admin_post_rutery_wc_test_connection', array( __CLASS__, 'test_connection' ) );
 		add_action( 'admin_post_rutery_wc_register_webhook', array( __CLASS__, 'register_webhook' ) );
 		add_action( 'admin_post_rutery_wc_delete_webhook', array( __CLASS__, 'delete_webhook' ) );
+		add_action( 'admin_post_rutery_wc_retry_delivery', array( __CLASS__, 'retry_delivery' ) );
 	}
 
 	public static function test_connection(): void {
@@ -46,6 +47,38 @@ final class Rutery_WC_Admin_Actions {
 		}
 
 		self::redirect_webhook_result( is_wp_error( $result ) || empty( $result['id'] ) ? 'failed' : 'success' );
+	}
+
+	public static function retry_delivery(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( esc_html__( 'You are not allowed to manage WooCommerce orders.', 'rutery-woocommerce' ) );
+		}
+
+		$order_id = isset( $_GET['order_id'] ) ? absint( wp_unslash( $_GET['order_id'] ) ) : 0;
+		check_admin_referer( 'rutery_wc_retry_delivery_' . $order_id );
+		$order = $order_id ? wc_get_order( $order_id ) : false;
+		if ( ! $order || ! in_array( $order->get_status(), array( 'processing', 'completed' ), true ) || $order->get_meta( '_rutery_order_id', true ) ) {
+			wp_die( esc_html__( 'This order is not eligible for a Rutery delivery retry.', 'rutery-woocommerce' ) );
+		}
+
+		$has_rutery_shipping = false;
+		foreach ( $order->get_items( 'shipping' ) as $shipping_item ) {
+			if ( 'rutery_delivery' === $shipping_item->get_method_id() ) {
+				$has_rutery_shipping = true;
+				break;
+			}
+		}
+		if ( ! $has_rutery_shipping ) {
+			wp_die( esc_html__( 'This order did not use Rutery Delivery.', 'rutery-woocommerce' ) );
+		}
+
+		$order->delete_meta_data( '_rutery_create_attempts' );
+		$order->add_order_note( __( 'A store administrator manually requested a Rutery delivery retry.', 'rutery-woocommerce' ) );
+		$order->save();
+		Rutery_WC_Order_Integration::create_delivery( $order_id );
+
+		wp_safe_redirect( admin_url( 'post.php?post=' . $order_id . '&action=edit' ) );
+		exit;
 	}
 
 	public static function delete_webhook(): void {
