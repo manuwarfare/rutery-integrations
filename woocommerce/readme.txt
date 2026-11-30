@@ -1,0 +1,49 @@
+=== Rutery Delivery for WooCommerce ===
+Contributors: rutery
+Tags: woocommerce, delivery, shipping, rutery, courier
+Requires at least: 6.5
+Tested up to: 6.9
+Requires PHP: 8.1
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+Connect WooCommerce shipping zones to live Rutery delivery quotes and order lifecycle events.
+
+== Description ==
+
+Rutery Delivery for WooCommerce is an integration plugin for stores that use Rutery as their delivery provider.
+
+Development status: this is an early development version and is not yet recommended for production stores. See the plugin README for the current implementation status and known limitations.
+
+== Installation ==
+
+1. Upload the plugin ZIP through Plugins > Add New Plugin > Upload Plugin.
+2. Activate Rutery Delivery for WooCommerce.
+3. Open WooCommerce > Settings > Rutery.
+4. Configure the Rutery API URL, merchant API key and merchant webhook secret.
+5. Test the connection and register the webhook subscription.
+6. Add Rutery Delivery to the required WooCommerce shipping zones.
+
+== Frequently Asked Questions ==
+
+= Does this plugin calculate delivery prices? =
+
+No. Rutery calculates delivery prices. The plugin displays the amount returned by Rutery.
+
+= Does a quote reserve the final price? =
+
+No. Rutery recalculates the price when the delivery is created. The plugin records a note if the final amount differs from the checkout shipping amount.
+
+= Does it support Checkout Blocks? =
+
+The plugin uses WooCommerce's native server-side shipping-method API, which is listed as supported by the official Cart and Checkout Blocks extensibility documentation. A real Checkout Blocks test is still pending.
+
+= Does it require a paid SaaS service? =
+
+No. The connector uses the Rutery API and WordPress/WooCommerce facilities.
+
+== Changelog ==
+
+= 0.1.0 =
+* Initial development version. Not production-ready.
