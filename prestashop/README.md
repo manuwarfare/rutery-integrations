@@ -12,7 +12,7 @@ The module declares compatibility with PrestaShop **8.2.0 through 9.x**, PHP **8
 
 - Native `CarrierModule` integration. The module creates a Rutery carrier and implements both PrestaShop shipping quote methods.
 - Carrier availability is initialized for active shipping zones and customer groups. A broad technical weight range supports PrestaShop's range-based carrier discovery; the actual checkout amount still comes from Rutery. The carrier identity is updated through PrestaShop's `actionCarrierUpdate` hook when the Back Office duplicates the carrier while editing it.
-- Version 0.1.1 adds an idempotent carrier repair action in the module configuration page. It can recover a missing, orphaned, inactive or soft-deleted Rutery carrier, and reports/logs the underlying failure instead of silently leaving the carrier hidden.
+- Version 0.1.2 fixes the PrestaShop 9.1.4 carrier name validation error: `Carrier.name` is assigned as a scalar string, while only `delay` is populated per language. It retains the idempotent create/repair action, recovers missing, orphaned, inactive or soft-deleted Rutery carriers, and reports/logs the underlying failure instead of silently leaving the carrier hidden.
 - Live quote requests to Rutery `POST /quote`, using the delivery address in the cart.
 - USD and VES store currencies are supported. Other currencies are deliberately not converted or guessed.
 - Order handoff from the `actionValidateOrder` hook, only when the order selected the Rutery carrier.
@@ -36,9 +36,9 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 ## Install the test module
 
-1. Download the [Rutery PrestaShop 0.1.1 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.1.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
+1. Download the [Rutery PrestaShop 0.1.2 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.2.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
 2. In the PrestaShop Back Office, open **Modules → Module Manager → Upload a module**.
-3. Upload `rutery-prestashop-0.1.1.zip` and install **Rutery Delivery**. For an existing 0.1.0 installation, use the module repair button described below after updating its files/package.
+3. Upload `rutery-prestashop-0.1.2.zip` and install **Rutery Delivery**. For an existing 0.1.0 installation, use the module repair button described below after updating its files/package.
 4. Open the module's configuration page.
 5. Set the Rutery API URL, the merchant API key and the merchant webhook secret.
 6. Use **Test Rutery connection**.
@@ -131,4 +131,4 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - Full multi-shop certification.
 - Verification of tax-inclusive/tax-exclusive shipping configuration in real stores.
 
-The 0.1.1 development ZIP contains 16 runtime/configuration/template files under the required top-level `rutery/` folder. Its central directory, local headers, file sizes and CRC32 values were re-read and validated. It is a development test build, not a production release. The PHP lint runner and live PrestaShop 9.1.4 installation acceptance are still pending.
+The 0.1.2 development ZIP contains 16 runtime/configuration/template files under the required top-level `rutery/` folder. The PrestaShop 9.1.4 `Carrier.name` scalar-field issue has been corrected in this build. Its central directory, local headers, file sizes and CRC32 values were re-read and validated. It is a development test build, not a production release. The PHP lint runner and live PrestaShop 9.1.4 installation acceptance are still pending.
