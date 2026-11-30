@@ -270,14 +270,17 @@ class RuteryOrderRepository
 
         $startedAt = strtotime($existing['started_at']);
         if ($startedAt !== false && (time() - $startedAt) > 600) {
-            $updated = Db::getInstance()->update(
-                'rutery_webhook',
-                array('delivery_state' => 'processing', 'started_at' => $now, 'processed_at' => null),
-                'webhook_id = "' . pSQL($webhookId) . '"'
-                    . ' AND delivery_state = "processing"'
-                    . ' AND started_at = "' . pSQL($existing['started_at']) . '"'
+            $db = Db::getInstance();
+            $updated = $db->execute(
+                'UPDATE ' . $table . '
+                    SET delivery_state = "processing",
+                        started_at = "' . pSQL($now) . '",
+                        processed_at = NULL
+                  WHERE webhook_id = "' . pSQL($webhookId) . '"
+                    AND delivery_state = "processing"
+                    AND started_at = "' . pSQL($existing['started_at']) . '"'
             );
-            return $updated ? 'claimed' : 'busy';
+            return $updated && (int) $db->Affected_Rows() === 1 ? 'claimed' : 'busy';
         }
 
         return 'busy';
