@@ -6,7 +6,7 @@
 - Auto-register the checkout validation hook for existing installations when the module configuration page is opened after update.
 - Make the administrator retry action return an explicit success, failure or not-eligible result on the order panel.
 - Propagate handoff success/failure through the retry path and check local order-link persistence after the Rutery API creates a delivery.
-- Add regression checks for empty and populated address phone fields.
+- Add regression checks for empty, populated and text-only address phone fields; require at least one digit.
 - Rebuild the 32 × 32 logo from the supplied original art and mark the PNG asset as version 0.1.7 without altering its artwork.
 
 ## 0.1.6
