@@ -54,5 +54,6 @@ rutery_phone_assert(RuteryPhoneNormalizer::hasPhone('04142300408', ''), 'accepts
 rutery_phone_assert(RuteryPhoneNormalizer::hasPhone('', '04142300408'), 'accepts the mobile address phone field');
 rutery_phone_assert(RuteryPhoneNormalizer::hasPhone(' ', ' 04142300408 '), 'ignores whitespace and accepts a populated mobile field');
 rutery_phone_assert(!RuteryPhoneNormalizer::hasPhone('', '   '), 'rejects an address with both phone fields empty');
+rutery_phone_assert(!RuteryPhoneNormalizer::hasPhone('phone please', 'call me'), 'rejects text-only phone values');
 
-echo 'PASS: ' . (count($cases) + 4) . " PrestaShop phone normalization and required-field checks" . PHP_EOL;
+echo 'PASS: ' . (count($cases) + 5) . " PrestaShop phone normalization and required-field checks" . PHP_EOL;
