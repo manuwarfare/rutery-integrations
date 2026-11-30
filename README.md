@@ -9,7 +9,7 @@ All platform plugins and connectors live in this repository, each isolated in it
 | Platform | Directory | Status |
 | --- | --- | --- |
 | WooCommerce | `woocommerce/` | WordPress.org review-fix build: `dist/rutery-delivery-for-woocommerce-0.1.3.zip`; validation pending |
-| PrestaShop | `prestashop/` | Planned |
+| PrestaShop | `prestashop/` | Foundation in draft PR #2; live-store validation in progress |
 | Shopify | `shopify/` | Foundation in draft PR #4; live store validation and public-release requirements pending |
 
 ## WooCommerce test package
