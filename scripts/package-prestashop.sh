@@ -22,6 +22,9 @@ STAGING_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGING_DIR"' EXIT
 
 cp -R "$MODULE_DIR" "$STAGING_DIR/rutery"
+# PrestaShop 9 caches module attributes (including the logo URL) using rutery.php mtime.
+# Refresh this timestamp so a changed root logo.png is not hidden by stale cached metadata.
+touch "$STAGING_DIR/rutery/rutery.php"
 OUTPUT="$DIST_DIR/rutery-prestashop-$VERSION.zip"
 rm -f "$OUTPUT"
 
@@ -34,6 +37,10 @@ rm -f "$OUTPUT"
 # directory can exist on disk and still be rejected by PrestaShop's uploader.
 zip -T "$OUTPUT" >/dev/null
 unzip -tqq "$OUTPUT"
+if unzip -l "$OUTPUT" rutery/rutery.php | grep -q "1980-01-01"; then
+  echo "Package main PHP timestamp is still the ZIP epoch; PrestaShop module metadata may remain cached." >&2
+  exit 1
+fi
 
 ZIP_LIST="$(unzip -Z1 "$OUTPUT")"
 if ! grep -Fxq 'rutery/rutery.php' <<<"$ZIP_LIST"; then

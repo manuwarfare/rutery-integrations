@@ -1,5 +1,12 @@
 # Rutery PrestaShop changelog
 
+## 0.1.10
+
+- Refresh the main `rutery.php` modification timestamp when packaging. PrestaShop 9 caches module attributes, including the local icon URL, and uses the main PHP file timestamp to determine whether to rebuild that cache.
+- Keep the original 32 × 32 `logo.png` in the module root and rely on PrestaShop's native module presenter to resolve it; no artwork changes or template overrides.
+- Add a no-schema-change upgrade script for existing 0.1.9 installations.
+
+
 ## 0.1.9
 
 - Fix order-status persistence for manual refresh and signed webhooks on PrestaShop 9.1.4 by using a valid `LIMIT 1 FOR UPDATE` locking query.
