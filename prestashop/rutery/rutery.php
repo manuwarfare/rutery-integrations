@@ -315,17 +315,6 @@ class Rutery extends CarrierModule
             return false;
         }
 
-        $weightRange = new RangeWeight();
-        $weightRange->id_carrier = (int) $carrier->id;
-        $weightRange->delimiter1 = 0;
-        $weightRange->delimiter2 = 999999999;
-        if (!$weightRange->add()) {
-            $carrier->deleted = 1;
-            $carrier->active = 0;
-            $carrier->save();
-            return false;
-        }
-
         $zones = Db::getInstance()->executeS(
             'SELECT id_zone FROM ' . bqSQL(_DB_PREFIX_ . 'zone') . ' WHERE active = 1'
         );
@@ -821,7 +810,12 @@ class Rutery extends CarrierModule
 
     private function renderCustomerTracking($params)
     {
-        $orderId = isset($params['order']->id) ? (int) $params['order']->id : (isset($params['id_order']) ? (int) $params['id_order'] : 0);
+        $orderId = 0;
+        if (isset($params['order']) && $params['order'] instanceof Order) {
+            $orderId = (int) $params['order']->id;
+        } elseif (isset($params['id_order'])) {
+            $orderId = (int) $params['id_order'];
+        }
         $record = $orderId > 0 ? RuteryOrderRepository::getByOrderId($orderId) : false;
         if (!$record || empty($record['tracking_url'])) {
             return '';
