@@ -115,9 +115,13 @@ final class Rutery_WC_Webhooks {
 	}
 
 	private static function order_id_from_external_code( string $external_code ): int {
-		if ( ! preg_match( '/^WC-[a-f0-9]{12}-(\d+)$/', $external_code, $matches ) ) {
+		$store_fingerprint = substr( hash( 'sha256', strtolower( untrailingslashit( home_url() ) ) ), 0, 12 );
+		if ( ! preg_match( '/^WC-([a-f0-9]{12})-(\d+)$/', $external_code, $matches ) ) {
 			return 0;
 		}
-		return absint( $matches[1] );
+		if ( ! hash_equals( $store_fingerprint, $matches[1] ) ) {
+			return 0;
+		}
+		return absint( $matches[2] );
 	}
 }
