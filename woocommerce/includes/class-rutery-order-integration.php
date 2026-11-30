@@ -1,0 +1,140 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Create a Rutery delivery once a WooCommerce order reaches a paid/fulfilment state.
+ */
+final class Rutery_WC_Order_Integration {
+	public static function init(): void {
+		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'create_delivery' ), 20 );
+		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'create_delivery' ), 20 );
+		add_action( 'woocommerce_admin_order_data_after_shipping_address', array( __CLASS__, 'render_admin_tracking' ) );
+		add_action( 'woocommerce_order_details_after_order_table', array( __CLASS__, 'render_customer_tracking' ) );
+		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'cancel_delivery' ), 20 );
+	}
+
+	public static function create_delivery( int $order_id ): void {
+		$order = wc_get_order( $order_id );
+		if ( ! $order || $order->get_meta( '_rutery_order_id', true ) ) {
+			return;
+		}
+
+		$external_code = 'WC-' . $order->get_id();
+		$address       = self::destination_address( $order );
+		if ( '' === $address || '' === $order->get_billing_phone() ) {
+			$order->add_order_note( __( 'Rutery delivery was not created: customer phone or shipping address is missing.', 'rutery-woocommerce' ) );
+			return;
+		}
+
+		$payload = array(
+			'codigo_externo'        => $external_code,
+			'cliente_final_nombre'  => trim( $order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name() ) ?: $order->get_formatted_billing_full_name(),
+			'cliente_final_telefono'=> $order->get_billing_phone(),
+			'direccion_destino'     => $address,
+		);
+
+		$notes = $order->get_customer_note();
+		if ( '' !== trim( $notes ) ) {
+			$payload['notas'] = $notes;
+		}
+
+		$settings = get_option( 'woocommerce_rutery_settings', array() );
+		$client   = new Rutery_WC_API_Client(
+			isset( $settings['api_url'] ) ? (string) $settings['api_url'] : null,
+			isset( $settings['api_key'] ) ? (string) $settings['api_key'] : null
+		);
+		$result = $client->create_order( $payload );
+
+		if ( is_wp_error( $result ) || empty( $result['orden']['id'] ) ) {
+			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'Rutery returned an incomplete order response.', 'rutery-woocommerce' );
+			$order->update_meta_data( '_rutery_last_error', sanitize_text_field( $message ) );
+			$order->add_order_note( __( 'Rutery delivery creation failed. The order can be retried safely using the same external code.', 'rutery-woocommerce' ) );
+			$order->save();
+			return;
+		}
+
+		$order->update_meta_data( '_rutery_order_id', absint( $result['orden']['id'] ) );
+		$order->update_meta_data( '_rutery_external_code', $external_code );
+		$order->update_meta_data( '_rutery_tracking_url', esc_url_raw( (string) ( $result['orden']['tracking_url'] ?? '' ) ) );
+		$order->delete_meta_data( '_rutery_last_error' );
+		$order->add_order_note(
+			sprintf(
+				/* translators: 1: Rutery order ID */
+				__( 'Rutery delivery created. Rutery order #%1$s.', 'rutery-woocommerce' ),
+				absint( $result['orden']['id'] )
+			)
+		);
+		$order->save();
+	}
+
+	public static function cancel_delivery( int $order_id ): void {
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return;
+		}
+
+		$rutery_id = absint( $order->get_meta( '_rutery_order_id', true ) );
+		if ( ! $rutery_id || 'yes' === $order->get_meta( '_rutery_cancel_requested', true ) ) {
+			return;
+		}
+
+		$settings = get_option( 'woocommerce_rutery_settings', array() );
+		$client   = new Rutery_WC_API_Client(
+			isset( $settings['api_url'] ) ? (string) $settings['api_url'] : null,
+			isset( $settings['api_key'] ) ? (string) $settings['api_key'] : null
+		);
+		$result = $client->cancel_order( $rutery_id, __( 'WooCommerce order cancelled by store administrator or customer.', 'rutery-woocommerce' ) );
+
+		if ( is_wp_error( $result ) ) {
+			$order->add_order_note( __( 'Rutery cancellation was not confirmed. Check the Rutery delivery before retrying.', 'rutery-woocommerce' ) );
+			$order->save();
+			return;
+		}
+
+		$order->update_meta_data( '_rutery_cancel_requested', 'yes' );
+		$order->add_order_note( __( 'Rutery cancellation confirmed.', 'rutery-woocommerce' ) );
+		$order->save();
+	}
+
+	public static function render_admin_tracking( WC_Order $order ): void {
+		self::render_tracking( $order );
+	}
+
+	public static function render_customer_tracking( $order ): void {
+		if ( $order instanceof WC_Order ) {
+			self::render_tracking( $order );
+		}
+	}
+
+	private static function render_tracking( WC_Order $order ): void {
+		$url = (string) $order->get_meta( '_rutery_tracking_url', true );
+		if ( '' === $url ) {
+			return;
+		}
+		echo '<p><strong>' . esc_html__( 'Rutery tracking:', 'rutery-woocommerce' ) . '</strong> <a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Track delivery', 'rutery-woocommerce' ) . '</a></p>';
+	}
+
+	private static function destination_address( WC_Order $order ): string {
+		$parts = array(
+			$order->get_shipping_address_1(),
+			$order->get_shipping_address_2(),
+			$order->get_shipping_city(),
+			$order->get_shipping_state(),
+			$order->get_shipping_postcode(),
+			$order->get_shipping_country(),
+		);
+
+		if ( '' === trim( implode( '', $parts ) ) ) {
+			$parts = array(
+				$order->get_billing_address_1(),
+				$order->get_billing_address_2(),
+				$order->get_billing_city(),
+				$order->get_billing_state(),
+				$order->get_billing_postcode(),
+				$order->get_billing_country(),
+			);
+		}
+
+		return trim( implode( ', ', array_filter( array_map( 'trim', $parts ) ) ) );
+	}
+}
