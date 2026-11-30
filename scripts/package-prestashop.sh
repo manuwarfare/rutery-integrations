@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 MODULE_DIR="$ROOT_DIR/prestashop/rutery"
 DIST_DIR="$ROOT_DIR/dist"
-VERSION="$(sed -n 's/^ \* Version: //p' "$MODULE_DIR/rutery.php" | head -n 1 | tr -d '\r')"
+VERSION="$(sed -n "s/^[[:space:]]*\$this->version = '\\([^']*\\)';/\\1/p" "$MODULE_DIR/rutery.php" | head -n 1 | tr -d '\r')"
 
 if [[ -z "$VERSION" ]]; then
   echo "Could not read the PrestaShop module version." >&2
