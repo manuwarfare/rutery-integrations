@@ -35,14 +35,9 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 ## Install the test module
 
-1. Build the ZIP from the repository root:
-
-   ```bash
-   bash scripts/package-prestashop.sh
-   ```
-
+1. Download the [Rutery PrestaShop 0.1.0 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.0.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`.
 2. In the PrestaShop Back Office, open **Modules → Module Manager → Upload a module**.
-3. Upload `dist/rutery-prestashop-0.1.0.zip` and install **Rutery Delivery**.
+3. Upload `rutery-prestashop-0.1.0.zip` and install **Rutery Delivery**.
 4. Open the module's configuration page.
 5. Set the Rutery API URL, the merchant API key and the merchant webhook secret.
 6. Use **Test Rutery connection**.
@@ -99,7 +94,7 @@ Run:
 bash scripts/test-prestashop.sh
 ```
 
-This lints the module PHP files and runs dependency-free tests for phone normalization, webhook signatures and order/event mapping. These tests do not replace tests in an actual PrestaShop installation.
+This lints the module PHP files and runs dependency-free tests for phone normalization, webhook signatures and order/event mapping. The isolated helper checks have been executed in PHP 8.4 (9 phone cases, 6 HMAC cases and 15 mapping/isolation cases). The complete repository runner has not yet been executed against a local checkout, and these tests do not replace tests in an actual PrestaShop installation.
 
 ## Manual acceptance checklist
 
@@ -133,4 +128,4 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - Full multi-shop certification.
 - Verification of tax-inclusive/tax-exclusive shipping configuration in real stores.
 
-The initial version is a development test build, not a production release.
+The development ZIP contains 16 runtime files. Its central directory, module folder layout and CRC32 values were inspected after upload. It is a development test build, not a production release.
