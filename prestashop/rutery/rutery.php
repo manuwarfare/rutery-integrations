@@ -263,8 +263,22 @@ class Rutery extends CarrierModule
     private function installCarrier()
     {
         $existingId = (int) Configuration::get('RUTERY_CARRIER_ID');
-        if ($existingId > 0 && Validate::isLoadedObject(new Carrier($existingId))) {
-            return true;
+        if ($existingId > 0) {
+            $existingCarrier = new Carrier($existingId);
+            if (Validate::isLoadedObject($existingCarrier)) {
+                $existingCarrier->shipping_external = 1;
+                $existingCarrier->external_module_name = $this->name;
+                $existingCarrier->is_module = 1;
+                $existingCarrier->need_range = 1;
+                $existingCarrier->shipping_method = Carrier::SHIPPING_METHOD_WEIGHT;
+                $existingCarrier->range_behavior = 0;
+                if (!$existingCarrier->save() || !$this->ensureWeightRange($existingCarrier)) {
+                    return false;
+                }
+                Configuration::updateValue('RUTERY_CARRIER_REFERENCE', (int) $existingCarrier->id_reference);
+                $this->id_carrier = (int) $existingCarrier->id;
+                return true;
+            }
         }
 
         $carrier = new Carrier();
@@ -324,6 +338,13 @@ class Rutery extends CarrierModule
              SELECT ' . (int) $carrier->id . ', id_group FROM ' . bqSQL(_DB_PREFIX_ . 'group')
         );
 
+        if (!$this->ensureWeightRange($carrier)) {
+            $carrier->deleted = 1;
+            $carrier->active = 0;
+            $carrier->save();
+            return false;
+        }
+
         Configuration::updateValue('RUTERY_CARRIER_ID', (int) $carrier->id);
         Configuration::updateValue('RUTERY_CARRIER_REFERENCE', (int) $carrier->id_reference);
         $this->id_carrier = (int) $carrier->id;
@@ -346,6 +367,47 @@ class Rutery extends CarrierModule
                 2
             );
         }
+    }
+
+    private function ensureWeightRange(Carrier $carrier)
+    {
+        $ranges = RangeWeight::getRanges((int) $carrier->id);
+        if (empty($ranges)) {
+            $weightRange = new RangeWeight();
+            $weightRange->id_carrier = (int) $carrier->id;
+            $weightRange->delimiter1 = 0;
+            $weightRange->delimiter2 = 999999999;
+            if (!$weightRange->add()) {
+                return false;
+            }
+            $ranges = array(array('id_range_weight' => (int) $weightRange->id));
+        }
+
+        $db = Db::getInstance();
+        $zones = $carrier->getZones();
+        foreach ((array) $zones as $zone) {
+            $zoneId = (int) $zone['id_zone'];
+            foreach ($ranges as $range) {
+                $rangeId = (int) $range['id_range_weight'];
+                $exists = $db->getValue(
+                    'SELECT id_delivery FROM ' . bqSQL(_DB_PREFIX_ . 'delivery')
+                    . ' WHERE id_carrier = ' . (int) $carrier->id
+                    . ' AND id_range_weight = ' . $rangeId
+                    . ' AND id_zone = ' . $zoneId
+                );
+                if (!$exists && !$db->insert('delivery', array(
+                    'id_carrier' => (int) $carrier->id,
+                    'id_range_price' => 0,
+                    'id_range_weight' => $rangeId,
+                    'id_zone' => $zoneId,
+                    'price' => 0,
+                ))) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private function deactivateCarrier()
