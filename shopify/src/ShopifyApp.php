@@ -21,6 +21,7 @@ final class ShopifyApp
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
+        if ($method === 'GET' && $path === '/') $this->home();
         if ($method === 'GET' && $path === '/health') $this->json(200, ['ok' => true, 'service' => 'rutery-shopify']);
         if ($method === 'GET' && $path === '/install') $this->install();
         if ($method === 'GET' && $path === '/auth/callback') $this->oauthCallback();
@@ -29,6 +30,19 @@ final class ShopifyApp
         if ($method === 'POST' && $path === '/webhooks/shopify') $this->shopifyWebhook();
         if ($method === 'POST' && preg_match('#^/webhooks/rutery/([A-Za-z0-9_-]{30,80})$#D', $path, $m)) $this->ruteryWebhook($m[1]);
         $this->json(404, ['error' => 'not_found']);
+    }
+
+    private function home(): never
+    {
+        $shop = strtolower(trim((string) ($_GET['shop'] ?? $_SESSION['shop_domain'] ?? '')));
+        if (!Security::validShop($shop)) $this->json(400, ['error' => 'valid_shop_parameter_required']);
+        if (isset($_SESSION['shop_domain']) && hash_equals((string) $_SESSION['shop_domain'], $shop)
+            && $this->stores->findByDomain($shop) !== null) {
+            header('Location: ' . Config::baseUrl() . '/settings', true, 302);
+            exit;
+        }
+        header('Location: ' . Config::baseUrl() . '/install?shop=' . rawurlencode($shop), true, 302);
+        exit;
     }
 
     private function install(): never
@@ -127,9 +141,10 @@ final class ShopifyApp
 
                     $target = Config::baseUrl() . '/webhooks/rutery/' . $this->stores->ruteryToken($store);
                     $subscription = $rutery->subscribe($target);
-                    if (isset($subscription['id']) && is_numeric($subscription['id'])) {
-                        $this->stores->saveRuterySubscription($shop, (int) $subscription['id']);
+                    if (!isset($subscription['id']) || !is_numeric($subscription['id'])) {
+                        throw new \\RuntimeException('Rutery did not return a webhook subscription ID.');
                     }
+                    $this->stores->saveRuterySubscription($shop, (int) $subscription['id']);
                     $message = 'Rutery is connected. The carrier service and Rutery status webhook are registered.';
                     $store = $this->stores->findByDomain($shop);
                 } catch (\Throwable $e) {
