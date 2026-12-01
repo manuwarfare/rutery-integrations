@@ -98,3 +98,8 @@ docs/
 ## License
 
 GNU General Public License v2 or later (GPL-2.0-or-later), suitable for WordPress plugin distribution. Individual platform directories will document any additional platform-specific licensing requirements.
+
+
+## WordPress.org listing artwork
+
+Rutery's WooCommerce directory icon files are maintained separately from the installable plugin source in `wordpress.org-assets/woocommerce/`. Copy `icon.svg`, `icon-128x128.png` and `icon-256x256.png` into the plugin's WordPress.org SVN `assets/` directory (sibling of `trunk/`) when publishing the assets. See [the WordPress.org plugin asset guide](https://developer.wordpress.org/plugins/wordpress-org/plugin-assets/).
