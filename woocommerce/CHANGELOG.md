@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 - WordPress.org packaging and Plugin Check corrections
+
+- Align the plugin text domain and package folder slug with the approved `for-woocommerce` trademark structure.
+- Add nonce verification to settings-result query parameters.
+- Add translator context comments and replace dynamic translation strings with literal strings.
+- Add the `languages/` directory referenced by the plugin header.
+- Add the WordPress `Tested up to` readme field for the current 7.1 series; verify this claim on a 7.1 installation before directory submission.
+
 ## 0.1.2 - Unreleased
 
 - Keep WooCommerce's built-in Cash on Delivery orders in Processing after Rutery reports delivery. The separate Rutery delivery state becomes Delivered, with an order note reminding the merchant to confirm payment collection before marking the WooCommerce order Completed.

@@ -8,35 +8,35 @@ All platform plugins and connectors live in this repository, each isolated in it
 
 | Platform | Directory | Status |
 | --- | --- | --- |
-| WooCommerce | `woocommerce/` | Merged development baseline; live store flow verified; release certification continues |
-| PrestaShop | `prestashop/` | Development module ZIP: `dist/rutery-prestashop-0.1.8.zip`; PrestaShop 9.1.4 live validation pending |
+| WooCommerce | `woocommerce/` | WordPress.org review-fix build 0.1.3; live platform validation continues |
+| PrestaShop | `prestashop/` | Version 0.1.11; core flow live-tested on PrestaShop 9.1.4 + Hummingbird; broader compatibility certification pending |
 | Shopify | `shopify/` | Planned |
 
 ## WooCommerce test package
 
-A WordPress-installable ZIP is available at [`dist/rutery-woocommerce-0.1.4.zip`](https://github.com/manuwarfare/rutery-integrations/blob/master/dist/rutery-woocommerce-0.1.4.zip) on `master`. Download it and upload it in WordPress Admin → Plugins → Add New Plugin → Upload Plugin. This is a test build, not a production-certified release.
+A WordPress.org-compatible development ZIP is available at [`dist/rutery-delivery-for-woocommerce-0.1.3.zip`](https://github.com/manuwarfare/rutery-integrations/blob/master/dist/rutery-delivery-for-woocommerce-0.1.3.zip). Upload it through WordPress Admin → Plugins → Add New Plugin → Upload Plugin. This is a test build, not a production-certified release.
 
-## Local development checks
-
-WooCommerce PHP syntax, webhook, phone normalization and delivery-status regression checks:
+Run its local checks:
 
 ```bash
 bash scripts/test-woocommerce.sh
 ```
 
-Build the installable WordPress ZIP:
+Build the installable package:
 
 ```bash
 bash scripts/package-woocommerce.sh
 ```
 
-The package is generated under `dist/`. Live WordPress installation, classic checkout and Checkout Blocks acceptance tests remain mandatory before a public production release.
+Live WordPress installation, classic checkout and Checkout Blocks acceptance tests remain mandatory before a public production release.
 
-## PrestaShop development
+## PrestaShop integration
 
-A PrestaShop-installable development ZIP is available at [`dist/rutery-prestashop-0.1.8.zip`](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.8.zip) on the PrestaShop development branch. Upload it through **Modules → Module Manager → Upload a module**. See [the PrestaShop integration README](prestashop/README.md) for configuration, behavior and acceptance checks.
+The current PrestaShop module package is [Rutery PrestaShop 0.1.11](https://github.com/manuwarfare/rutery-integrations/blob/master/dist/rutery-prestashop-0.1.11.zip). Upload it through **Modules → Module Manager → Upload a module**. See [the PrestaShop integration README](prestashop/README.md) for setup, behavior and the detailed test checklist.
 
-Declared compatibility metadata: PrestaShop 8.2.0 through 9.x with PHP 8.1+. Current live acceptance target: PrestaShop 9.1.4. This is not yet certified against live stores. Version 0.1.8 dispatches from PrestaShop's OrderState `paid` flag, independent of gateway; the native COD validation state is the unpaid exception. The module retains PrestaShop 9.1.4 carrier diagnostics, includes the original Rutery brand mark as a valid 32 × 32 PNG, checks webhook/manual status persistence before reporting success, and captures a dedicated required delivery phone inside the selected Rutery carrier option, without changing global PrestaShop address requirements.
+The module implements a native PrestaShop carrier with live Rutery quotes, a carrier-specific required delivery phone field, state-based order handoff, signed and deduplicated webhooks, manual delivery-status refresh, cancellation handoff, and customer/admin tracking visibility. The 0.1.9 status-persistence fix and the 0.1.11 module-icon update have been confirmed in the live PrestaShop 9.1.4 + Hummingbird store.
+
+The module declares compatibility metadata for PrestaShop 8.2.0 through 9.x and PHP 8.1+, but live verification has been performed on PrestaShop 9.1.4 + Hummingbird. Compatibility with the full declared version range, multi-shop configurations, taxes and third-party one-page checkouts is not certified yet.
 
 Run its local PHP lint and dependency-free regression checks:
 
