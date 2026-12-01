@@ -15,7 +15,7 @@ if ! command -v zip >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$DIST_DIR"
+mkdir -p "$DIST_DIR" "$DIST_DIR/latest"
 STAGING_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGING_DIR"' EXIT
 
@@ -32,4 +32,10 @@ rm -f "$OUTPUT"
   zip -T "$OUTPUT" >/dev/null
 )
 
+LATEST_OUTPUT="$DIST_DIR/latest/rutery-woocommerce.zip"
+cp "$OUTPUT" "$LATEST_OUTPUT"
+zip -T "$LATEST_OUTPUT" >/dev/null
+unzip -tqq "$LATEST_OUTPUT"
+
 echo "Created $OUTPUT"
+echo "Updated stable latest download: $LATEST_OUTPUT"

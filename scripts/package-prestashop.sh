@@ -17,7 +17,7 @@ for command in zip unzip; do
   fi
 done
 
-mkdir -p "$DIST_DIR"
+mkdir -p "$DIST_DIR" "$DIST_DIR/latest"
 STAGING_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGING_DIR"' EXIT
 
@@ -63,4 +63,10 @@ if [[ "$EXPECTED_FILES" != "$PACKAGED_FILES" ]]; then
   exit 1
 fi
 
+LATEST_OUTPUT="$DIST_DIR/latest/rutery-prestashop.zip"
+cp "$OUTPUT" "$LATEST_OUTPUT"
+zip -T "$LATEST_OUTPUT" >/dev/null
+unzip -tqq "$LATEST_OUTPUT"
+
 echo "Created and verified $OUTPUT ($PACKAGED_FILES files)."
+echo "Updated stable latest download: $LATEST_OUTPUT"

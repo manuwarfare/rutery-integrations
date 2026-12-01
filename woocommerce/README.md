@@ -35,7 +35,7 @@ Do not interpret the current implementation list as production readiness.
 
 ## Download the installable package
 
-A WordPress.org-compatible development ZIP is committed at [dist/rutery-delivery-for-woocommerce-0.1.3.zip](https://github.com/manuwarfare/rutery-integrations/blob/fix/wordpress-org-plugin-check/dist/rutery-delivery-for-woocommerce-0.1.3.zip). Download the ZIP from that file page, then install it through WordPress Admin → Plugins → Add New Plugin → Upload Plugin.
+A WordPress.org-compatible development ZIP is available through the stable [latest WooCommerce download](https://github.com/manuwarfare/rutery-integrations/raw/refs/heads/master/dist/latest/rutery-woocommerce.zip). Download it, then install it through WordPress Admin → Plugins → Add New Plugin → Upload Plugin. The URL stays the same when the plugin version changes.
 
 The archive contains one top-level `rutery-delivery-for-woocommerce/` plugin folder, the plugin entry point, all runtime classes, the WordPress `readme.txt`, the `languages/` directory and the GPL license. Development tests and repository-only documentation are excluded.
 
@@ -50,7 +50,7 @@ bash scripts/test-woocommerce.sh
 bash scripts/package-woocommerce.sh
 ```
 
-The test runner lints every PHP file and runs the dependency-free webhook signature regression checks. The package script creates `dist/rutery-delivery-for-woocommerce-0.1.3.zip`; the ZIP contains a top-level `rutery-delivery-for-woocommerce/` plugin directory and excludes the development tests.
+The test runner lints every PHP file and runs the dependency-free webhook signature regression checks. The package script creates a versioned ZIP in `dist/` and refreshes the stable `dist/latest/rutery-woocommerce.zip` download; both contain a top-level `rutery-delivery-for-woocommerce/` plugin directory and exclude the development tests.
 
 These local checks do not replace installation and checkout testing in a real WordPress/WooCommerce site. A successful ZIP build is not a production-readiness certification.
 
