@@ -11,6 +11,7 @@ require_once __DIR__ . '/classes/RuteryPhoneNormalizer.php';
 require_once __DIR__ . '/classes/RuteryOrderRepository.php';
 require_once __DIR__ . '/classes/RuteryWebhookSecurity.php';
 require_once __DIR__ . '/classes/RuteryPaymentPolicy.php';
+require_once __DIR__ . '/classes/RuteryModuleLogo.php';
 
 class Rutery extends CarrierModule
 {
@@ -20,7 +21,7 @@ class Rutery extends CarrierModule
     {
         $this->name = 'rutery';
         $this->tab = 'shipping_logistics';
-        $this->version = '0.1.10';
+        $this->version = '0.1.11';
         $this->author = 'Rutery';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -44,6 +45,7 @@ class Rutery extends CarrierModule
         }
 
         $hooks = array(
+            'actionPresentModule',
             'actionValidateOrder',
             'actionOrderStatusUpdate',
             'actionOrderStatusPostUpdate',
@@ -77,6 +79,27 @@ class Rutery extends CarrierModule
         return true;
     }
 
+    /**
+     * Add a version query to Rutery's Module Manager image URL. The module
+     * presenter otherwise emits a stable /modules/rutery/logo.png URL, which
+     * can keep serving a stale cached image even after a module update.
+     *
+     * @param array $params
+     */
+    public function hookActionPresentModule($params)
+    {
+        if (!isset($params['presentedModule']) || !is_array($params['presentedModule'])) {
+            return;
+        }
+
+        $presentedModule =& $params['presentedModule'];
+        RuteryModuleLogo::applyVersionedLogo(
+            $presentedModule,
+            $this->name,
+            $this->version
+        );
+    }
+
     public function uninstall()
     {
         $this->disconnectWebhookOnUninstall();
@@ -105,6 +128,13 @@ class Rutery extends CarrierModule
 
         // Remove the obsolete payment-module allowlist from earlier development builds.
         Configuration::deleteByName('RUTERY_UNPAID_PAYMENT_MODULES');
+
+        // Keep the Module Manager icon cache-busting hook registered on older installs.
+        if (!$this->isRegisteredInHook('actionPresentModule') && !$this->registerHook('actionPresentModule')) {
+            $output .= $this->displayError(
+                $this->l('Could not register the module icon cache-busting hook. The Module Manager may continue showing a stale icon.')
+            );
+        }
 
         // Existing installations receive this new event hook when an administrator
         // opens module configuration after updating the module files.
@@ -218,7 +248,7 @@ class Rutery extends CarrierModule
 
         $html = '<div class="panel">';
         $html .= '<h3><i class="icon-truck"></i> ' . $this->l('Rutery delivery integration') . '</h3>';
-        $html .= '<p class="help-block">'  . $this->l('Module build: ') . '0.1.10</p>';
+        $html .= '<p class="help-block">'  . $this->l('Module build: ') . '0.1.11</p>';
         $carrierId = (int) Configuration::get('RUTERY_CARRIER_ID');
         $carrierReady = false;
         if ($carrierId > 0) {
