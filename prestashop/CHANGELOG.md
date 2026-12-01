@@ -1,5 +1,12 @@
 # Rutery PrestaShop changelog
 
+## 0.1.11
+
+- Add a version query parameter to Rutery's logo URL through PrestaShop's `actionPresentModule` presenter hook, so the Module Manager and proxy/browser caches request a fresh image after each module version update.
+- Register the presenter hook during installation and through a no-schema-change upgrade script for existing installations.
+- Keep the original root `logo.png` asset and all other modules' image URLs unchanged.
+- Add regression coverage for the Rutery-only URL rewrite, existing query strings and replacement of an old version parameter.
+
 ## 0.1.10
 
 - Refresh the main `rutery.php` modification timestamp when packaging. PrestaShop 9 caches module attributes, including the local icon URL, and uses the main PHP file timestamp to determine whether to rebuild that cache.
