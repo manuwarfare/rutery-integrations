@@ -10,7 +10,7 @@ All platform plugins and connectors live in this repository, each isolated in it
 | --- | --- | --- |
 | WooCommerce | `woocommerce/` | WordPress.org review-fix build 0.1.3; live platform validation continues |
 | PrestaShop | `prestashop/` | Version 0.1.11; core flow live-tested on PrestaShop 9.1.4 + Hummingbird; broader compatibility certification pending |
-| Shopify | `shopify/` | Planned |
+| Shopify | `shopify/` | Private development foundation; production and App Store validation pending |
 
 ## WooCommerce test package
 
@@ -103,3 +103,12 @@ GNU General Public License v2 or later (GPL-2.0-or-later), suitable for WordPres
 ## WordPress.org listing artwork
 
 Rutery's WooCommerce directory icon files are maintained separately from the installable plugin source in `wordpress.org-assets/woocommerce/`. Copy `icon.svg`, `icon-128x128.png` and `icon-256x256.png` into the plugin's WordPress.org SVN `assets/` directory (sibling of `trunk/`) when publishing the assets. See [the WordPress.org plugin asset guide](https://developer.wordpress.org/plugins/wordpress-org/plugin-assets/).
+
+
+## Shopify foundation
+
+The standalone Shopify app foundation is maintained in `shopify/`. It includes OAuth installation, per-store encrypted credentials, Rutery carrier-rate callbacks, queued order handoff, and signed delivery-status webhooks. It remains a private development foundation, not a production deployment or Shopify App Store-ready release.
+
+See [the Shopify integration README](shopify/README.md) for setup, supported flow, carrier-rate plan eligibility, privacy requirements, and current limitations. The source is isolated from the WooCommerce and PrestaShop packages and is not included in either installable ZIP.
+
+The next development phase must address the documented privacy/erasure workflow, fulfillments and customer-facing tracking, rate caching/load testing, and safe lifecycle management of per-store Rutery webhook subscriptions before any real-store rollout.
