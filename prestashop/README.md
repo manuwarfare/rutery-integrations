@@ -11,9 +11,9 @@ The module declares compatibility with PrestaShop **8.2.0 through 9.x**, PHP **8
 ## Implemented foundation
 
 - Native `CarrierModule` integration. The module creates a Rutery carrier and implements both PrestaShop shipping quote methods.
-- The Rutery brand icon is included as `logo.png` in the module root. It is a 32 × 32 PNG rendered from the original supplied Rutery brand PNG; the original artwork, colors and proportions are preserved. The packaging script refreshes the main PHP file's timestamp so PrestaShop 9's cached `attributes.img` is rebuilt on update.
+- The Rutery brand icon is included as `logo.png` in the module root. It is a 32 × 32 PNG rendered from the original supplied Rutery brand PNG; the original artwork, colors and proportions are preserved. In PrestaShop 9's Module Manager, the `actionPresentModule` hook adds the module version as a `v` query parameter to this icon URL, bypassing stale browser/proxy cache entries without changing the image asset.
 - Carrier availability is initialized for active shipping zones and customer groups. A broad technical weight range supports PrestaShop's range-based carrier discovery; the actual checkout amount still comes from Rutery. The carrier identity is updated through PrestaShop's `actionCarrierUpdate` hook when the Back Office duplicates the carrier while editing it.
-- Version 0.1.10 retains state-driven delivery creation independent of payment-provider names. Any PrestaShop OrderState marked `paid = 1` can authorize dispatch, including states produced by PayPal, Stripe, Mercado Pago, custom gateways or future payment modules. The native `PS_OS_COD_VALIDATION` state is the standard exception that dispatches before payment because cash is collected at delivery. Canceled, payment-error and refunded core states are always blocked.
+- Version 0.1.11 retains state-driven delivery creation independent of payment-provider names. Any PrestaShop OrderState marked `paid = 1` can authorize dispatch, including states produced by PayPal, Stripe, Mercado Pago, custom gateways or future payment modules. The native `PS_OS_COD_VALIDATION` state is the standard exception that dispatches before payment because cash is collected at delivery. Canceled, payment-error and refunded core states are always blocked.
 - The module uses `actionOrderStatusPostUpdate` for payment confirmation, and repairs that hook registration when an administrator opens module configuration after updating an existing installation.
 - Orders waiting for payment show **Awaiting payment confirmation** in the order view. Manual retries use the same eligibility rule: a paid order state or the native Cash on Delivery validation state.
 - When Rutery Delivery is selected, PrestaShop's carrier-scoped `displayCarrierExtraContent` hook renders a dedicated delivery-contact phone field inside that carrier option. The field is prefilled from the delivery/invoice address when available and is browser-required only while Rutery is selected; other carriers are unaffected.
@@ -45,10 +45,10 @@ The carrier is initialized for all currently active PrestaShop zones and custome
 
 ## Install the test module
 
-1. Download the [Rutery PrestaShop 0.1.10 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.10.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`. The packaging script runs two ZIP integrity checks, confirms every module file is under the required top-level `rutery/` directory, and refreshes the main PHP timestamp so PrestaShop 9 rebuilds cached module attributes.
+1. Download the [Rutery PrestaShop 0.1.11 development ZIP](https://github.com/manuwarfare/rutery-integrations/blob/feat/prestashop-foundation/dist/rutery-prestashop-0.1.11.zip), or build it from the repository root with `bash scripts/package-prestashop.sh`. The packaging script runs two ZIP integrity checks, confirms every module file is under the required top-level `rutery/` directory, and refreshes the main PHP timestamp so PrestaShop 9 rebuilds cached module attributes.
 2. In the PrestaShop Back Office, open **Modules → Module Manager → Upload a module**.
-3. Upload `rutery-prestashop-0.1.10.zip` and install or update **Rutery Delivery**. For an existing 0.1.9 installation, upload it as an update; do not uninstall the module.
-4. Version 0.1.10 includes an automatic no-schema-change upgrade script. It preserves existing checkout hooks and order data; no uninstall or manual SQL is required. Open the module configuration page and confirm that the API/carrier settings remain intact.
+3. Upload `rutery-prestashop-0.1.11.zip` and install or update **Rutery Delivery**. For an existing 0.1.9 installation, upload it as an update; do not uninstall the module.
+4. Version 0.1.11 includes an automatic no-schema-change upgrade script. It preserves existing checkout hooks and order data; no uninstall or manual SQL is required. Open the module configuration page and confirm that the API/carrier settings remain intact.
 5. Set or verify the Rutery API URL, the merchant API key and the merchant webhook secret.
 6. Use **Test Rutery connection**.
 7. Use **Register / refresh webhooks**. The store must be publicly accessible over HTTPS.
@@ -153,7 +153,7 @@ This lints the module PHP files and runs dependency-free tests for phone normali
 - Full multi-shop certification.
 - Verification of tax-inclusive/tax-exclusive shipping configuration in real stores.
 
-The 0.1.10 development ZIP contains the runtime/configuration/template files under the required top-level `rutery/` folder. Its main PHP timestamp is refreshed when packaged so PrestaShop 9 rebuilds cached module attributes and rediscovers the local icon. The 0.1.9 status-persistence fix has been live-accepted on PrestaShop 9.1.4 + Hummingbird. The icon refresh is the remaining live verification item.
+The 0.1.11 development ZIP contains the runtime/configuration/template files under the required top-level `rutery/` folder. The packaging script refreshes the main PHP timestamp for PrestaShop metadata, and the Module Manager presenter hook adds `?v=0.1.11` to Rutery's icon URL so caches cannot keep serving an older image. The 0.1.9 status-persistence fix has been live-accepted on PrestaShop 9.1.4 + Hummingbird. The 0.1.11 icon cache-busting change still requires live verification.
 
 
 ## Payment-state decision
