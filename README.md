@@ -14,7 +14,7 @@ All platform plugins and connectors live in this repository, each isolated in it
 
 ## WooCommerce test package
 
-A WordPress.org-compatible development ZIP is available at [`dist/rutery-delivery-for-woocommerce-0.1.3.zip`](https://github.com/manuwarfare/rutery-integrations/blob/master/dist/rutery-delivery-for-woocommerce-0.1.3.zip). Upload it through WordPress Admin → Plugins → Add New Plugin → Upload Plugin. This is a test build, not a production-certified release.
+A WordPress.org-compatible development ZIP is available through the stable [latest WooCommerce download](https://github.com/manuwarfare/rutery-integrations/raw/refs/heads/master/dist/latest/rutery-woocommerce.zip). Upload it through WordPress Admin → Plugins → Add New Plugin → Upload Plugin. The URL does not contain a version number and is refreshed by `scripts/package-woocommerce.sh` whenever a new package is built. This is a test build, not a production-certified release.
 
 Run its local checks:
 
@@ -32,7 +32,7 @@ Live WordPress installation, classic checkout and Checkout Blocks acceptance tes
 
 ## PrestaShop integration
 
-The current PrestaShop module package is [Rutery PrestaShop 0.1.11](https://github.com/manuwarfare/rutery-integrations/blob/master/dist/rutery-prestashop-0.1.11.zip). Upload it through **Modules → Module Manager → Upload a module**. See [the PrestaShop integration README](prestashop/README.md) for setup, behavior and the detailed test checklist.
+The current PrestaShop module is available through the stable [latest PrestaShop download](https://github.com/manuwarfare/rutery-integrations/raw/refs/heads/master/dist/latest/rutery-prestashop.zip). Upload it through **Modules → Module Manager → Upload a module**. The URL does not contain a version number and is refreshed by `scripts/package-prestashop.sh` whenever a new package is built. See [the PrestaShop integration README](prestashop/README.md) for setup, behavior and the detailed test checklist.
 
 The module implements a native PrestaShop carrier with live Rutery quotes, a carrier-specific required delivery phone field, state-based order handoff, signed and deduplicated webhooks, manual delivery-status refresh, cancellation handoff, and customer/admin tracking visibility. The 0.1.9 status-persistence fix and the 0.1.11 module-icon update have been confirmed in the live PrestaShop 9.1.4 + Hummingbird store.
 
