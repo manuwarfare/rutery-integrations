@@ -69,6 +69,7 @@ Official references:
 - The phone calling-code map is intentionally explicit. International numbers already starting with + or 00 are preserved; a national number from an unsupported country is rejected instead of being guessed.
 - The rate callback has no cross-shop or address cache yet. Rutery's quote endpoint has merchant-level rate limits; load testing and an appropriate short-lived cache/rate guard are required before production rollout.
 - Carrier-service registration can succeed while the merchant still has to attach the service to a profile/zone manually.
+- **Known setup limitation:** each submission of the settings form currently registers a Rutery webhook subscription. Repeating “Save and connect” can create duplicate subscriptions; idempotent reuse/replacement and remote cleanup are part of the next development phase. Do not use repeated setup submissions on a live store until this is fixed.
 - Shopify app uninstallation disables local processing and late Rutery webhooks are acknowledged as ignored. Automatic deletion of the remote Rutery webhook subscription is not implemented yet.
 - App Store submission is blocked until privacy requests can be completed against all systems that process customer data.
 
